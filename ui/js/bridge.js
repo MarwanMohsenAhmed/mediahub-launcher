@@ -43,6 +43,7 @@ const browserState = {
     engine_hl: "ar",
     engine_gl: "EG",
     ad_dismissed: false,
+    ui_language: "ar",
   },
   jobs: [],
   library: [],

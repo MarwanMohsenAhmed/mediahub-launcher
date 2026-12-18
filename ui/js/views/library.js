@@ -2,7 +2,7 @@
  * Library view: displays completed downloads with instant client-side filtering.
  */
 
-import { AR, formatBytes, translateError } from "../i18n/ar.js";
+import { S as AR, formatBytes, translateError } from "../i18n/index.js";
 import { invokeCommand } from "../bridge.js";
 
 export function mountLibraryView(container, ctx) {

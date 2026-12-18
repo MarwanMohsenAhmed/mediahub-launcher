@@ -144,6 +144,13 @@ pub struct AppSettings {
     pub engine_gl: String,
     /// Whether the user dismissed the closable side ad placeholder.
     pub ad_dismissed: bool,
+    /// Interface language code ("ar" RTL default, "en" LTR); shells localize.
+    #[serde(default = "default_ui_language")]
+    pub ui_language: String,
+}
+
+fn default_ui_language() -> String {
+    "ar".to_string()
 }
 
 impl AppSettings {
@@ -158,6 +165,7 @@ impl AppSettings {
             engine_hl: "ar".to_string(),
             engine_gl: "EG".to_string(),
             ad_dismissed: false,
+            ui_language: default_ui_language(),
         }
     }
 

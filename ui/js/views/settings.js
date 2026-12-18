@@ -3,7 +3,7 @@
  * and toggle to restore/hide the closable side ad placeholder.
  */
 
-import { AR, translateError } from "../i18n/ar.js";
+import { S as AR, translateError } from "../i18n/index.js";
 import { invokeCommand } from "../bridge.js";
 
 export function mountSettingsView(container, ctx) {
@@ -75,6 +75,17 @@ export function mountSettingsView(container, ctx) {
         <input id="cfg-show-ad" type="checkbox" />
       </div>
 
+      <div class="setting-card">
+        <div>
+          <label class="setting-label" for="cfg-language">${AR.settings.language}</label>
+          <div class="setting-desc">${AR.settings.languageDesc}</div>
+        </div>
+        <select id="cfg-language" class="select">
+          <option value="ar">العربية</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
       <div>
         <button id="cfg-save-btn" class="btn btn-primary" type="submit">${AR.settings.save}</button>
       </div>
@@ -88,6 +99,7 @@ export function mountSettingsView(container, ctx) {
   const avoidAv1El = container.querySelector("#cfg-avoid-av1");
   const defaultFmtEl = container.querySelector("#cfg-default-format");
   const showAdEl = container.querySelector("#cfg-show-ad");
+  const languageEl = container.querySelector("#cfg-language");
 
   let current = null;
 
@@ -112,6 +124,7 @@ export function mountSettingsView(container, ctx) {
     avoidAv1El.checked = Boolean(settings.avoid_av1);
     defaultFmtEl.value = settings.default_format || "video720p";
     showAdEl.checked = !settings.ad_dismissed;
+    languageEl.value = settings.ui_language || "ar";
     syncConcurrencyConstraint();
   }
 
@@ -127,6 +140,7 @@ export function mountSettingsView(container, ctx) {
       avoid_av1: avoidAv1El.checked,
       default_format: defaultFmtEl.value,
       ad_dismissed: !showAdEl.checked,
+      ui_language: languageEl.value,
     };
 
     try {

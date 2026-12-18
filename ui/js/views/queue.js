@@ -2,7 +2,7 @@
  * Download Queue screen with per-item progress patching (no full-list DOM rebuild on ticks).
  */
 
-import { AR, formatBytes, translateError } from "../i18n/ar.js";
+import { S as AR, formatBytes, translateError } from "../i18n/index.js";
 import { invokeCommand } from "../bridge.js";
 
 export function mountQueueView(container, ctx) {

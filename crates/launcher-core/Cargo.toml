@@ -36,3 +36,7 @@ tracing = "0.1"
 #
 # Option B: Pinned Git tag / commit for reproducible builds
 # mediahub-rs = { git = "https://github.com/MarwanMohsenAhmed/mediahub-rs.git", tag = "v0.1.0-beta.1", optional = true }
+
+[[example]]
+name = "live"
+required-features = ["mediahub-engine"]

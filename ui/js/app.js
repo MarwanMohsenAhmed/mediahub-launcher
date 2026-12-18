@@ -6,7 +6,7 @@
  * incremental `launcher:event` updates to the active DOM nodes.
  */
 
-import { formatBytes, translateError } from "./i18n/ar.js";
+import { S, formatBytes, translateError, setLanguage, currentLanguage } from "./i18n/index.js";
 import { invokeCommand, listenLauncherEvents } from "./bridge.js";
 import { mountSearchView } from "./views/search.js";
 import { mountQueueView } from "./views/queue.js";
@@ -54,11 +54,27 @@ const viewContext = {
   showToast,
 };
 
-// Mount all four screens once on startup.
-mountSearchView(panels.search, viewContext);
-const queueView = mountQueueView(panels.queue, viewContext);
-const libraryView = mountLibraryView(panels.library, viewContext);
-const settingsView = mountSettingsView(panels.settings, viewContext);
+let queueView, libraryView, settingsView;
+function mountAll() {
+  mountSearchView(panels.search, viewContext);
+  queueView = mountQueueView(panels.queue, viewContext);
+  libraryView = mountLibraryView(panels.library, viewContext);
+  settingsView = mountSettingsView(panels.settings, viewContext);
+}
+mountAll();
+
+function applyShellStrings() {
+  const sh = S.shell;
+  document.querySelector(".brand-title").textContent = sh.brand;
+  const labels = { search: sh.navSearch, queue: sh.navQueue, library: sh.navLibrary, settings: sh.navSettings };
+  for (const btn of navButtons) btn.querySelector(".nav-label").textContent = labels[btn.dataset.view];
+  document.querySelector(".ad-tag").textContent = sh.adTag;
+  document.querySelector(".ad-title").textContent = sh.adTitle;
+  document.querySelector(".ad-body").textContent = sh.adBody;
+  document.getElementById("btn-dismiss-ad-secondary").textContent = sh.adHide;
+  const closeBtn = document.getElementById("btn-dismiss-ad");
+  closeBtn.title = sh.adClose; closeBtn.setAttribute("aria-label", sh.adClose);
+}
 
 function switchView(targetView) {
   for (const btn of navButtons) {
@@ -78,12 +94,19 @@ for (const btn of navButtons) {
 }
 
 function applySettings(settings) {
+  const langChanged = (settings.ui_language || "ar") !== currentLanguage();
   state.settings = settings;
+  if (langChanged) {
+    setLanguage(settings.ui_language || "ar");
+    mountAll();
+    queueView.renderFull(state.queueSnapshot);
+    libraryView.render(state.library);
+  }
+  applyShellStrings();
   shellEl.classList.toggle("is-ad-dismissed", Boolean(settings.ad_dismissed));
-  weakPcPillText.textContent = settings.weak_pc_mode
-    ? "وضع الأداء الخفيف مفعّل"
-    : "الوضع القياسي للأداء";
+  weakPcPillText.textContent = settings.weak_pc_mode ? S.shell.weakPcOn : S.shell.weakPcOff;
   settingsView.render(settings);
+  applyOverallSummary(state.queueSnapshot.summary);
 }
 
 function applyOverallSummary(summary) {
@@ -104,11 +127,11 @@ function applyOverallSummary(summary) {
   overallFillEl.classList.toggle("is-completed", pct >= 100 && activeOrQueued === 0);
 
   if (summary.active_jobs > 0) {
-    overallLabelEl.textContent = `جاري تنزيل ${summary.active_jobs} من ${total} عناصر`;
+    overallLabelEl.textContent = S.shell.downloading(summary.active_jobs, total);
   } else if (summary.paused_jobs > 0) {
-    overallLabelEl.textContent = `التنزيل متوقف مؤقتاً (${summary.completed_jobs}/${total} مكتمل)`;
+    overallLabelEl.textContent = S.shell.paused(summary.completed_jobs, total);
   } else {
-    overallLabelEl.textContent = `اكتمل ${summary.completed_jobs} من ${total} عناصر`;
+    overallLabelEl.textContent = S.shell.completed(summary.completed_jobs, total);
   }
 
   const speedText =

@@ -2,7 +2,7 @@
  * Search screen: query form, per-item format selector, and "Add to queue" action.
  */
 
-import { AR, formatBytes, formatDuration, translateError } from "../i18n/ar.js";
+import { S as AR, formatBytes, formatDuration, translateError } from "../i18n/index.js";
 import { invokeCommand } from "../bridge.js";
 
 export function mountSearchView(container, ctx) {
