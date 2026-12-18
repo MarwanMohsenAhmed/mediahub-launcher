@@ -1,0 +1,16 @@
+# Rust / Cargo build outputs
+/target
+**/*.rs.bk
+
+# Tauri generated capability schemas
+crates/shell-tauri/gen/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Local runtime data if run from repo root
+.mediahub-launcher-data/

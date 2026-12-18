@@ -1,0 +1,145 @@
+/* Full RTL-first layout built exclusively with CSS Logical Properties.
+ * In `dir="rtl"`, inline-start is RIGHT (nav rail) and inline-end is LEFT (ad rail). */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--nav-width) minmax(0, 1fr) var(--ad-width);
+  height: 100vh;
+  width: 100vw;
+  background: var(--bg-canvas);
+}
+
+/* When the user closes the side ad, the main workspace cleanly reclaims full width */
+.app-shell.is-ad-dismissed {
+  grid-template-columns: var(--nav-width) minmax(0, 1fr);
+}
+
+.app-shell.is-ad-dismissed .ad-rail {
+  display: none;
+}
+
+/* Navigation Rail (inline-start) */
+.nav-rail {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-inline-end: 1px solid var(--border-subtle);
+  padding: 18px 14px;
+  gap: 18px;
+  min-height: 0;
+}
+
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 6px;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.brand-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.nav-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Main Workspace */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 18px 22px;
+  gap: 14px;
+}
+
+.view-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+
+.view-panel[hidden] {
+  display: none;
+}
+
+.view-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.view-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.view-subtitle {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* Side Ad Rail (inline-end) */
+.ad-rail {
+  background: var(--bg-surface);
+  border-inline-start: 1px solid var(--border-subtle);
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Compact window fallback */
+@media (max-width: 980px) {
+  .app-shell {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+  .ad-rail {
+    display: none;
+  }
+}

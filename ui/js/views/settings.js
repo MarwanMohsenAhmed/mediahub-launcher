@@ -1,0 +1,141 @@
+/**
+ * Settings screen: weak-PC profile, concurrency cap, AV1 avoidance, output folder,
+ * and toggle to restore/hide the closable side ad placeholder.
+ */
+
+import { AR, translateError } from "../i18n/ar.js";
+import { invokeCommand } from "../bridge.js";
+
+export function mountSettingsView(container, ctx) {
+  container.innerHTML = `
+    <div class="view-header">
+      <div>
+        <h1 class="view-title">${AR.settings.title}</h1>
+        <p class="view-subtitle">${AR.settings.subtitle}</p>
+      </div>
+    </div>
+
+    <form id="settings-form" class="settings-grid">
+      <div class="setting-card is-stacked">
+        <div>
+          <label class="setting-label" for="cfg-download-dir">${AR.settings.downloadDir}</label>
+          <div class="setting-desc">${AR.settings.downloadDirDesc}</div>
+        </div>
+        <input id="cfg-download-dir" class="input ltr-isolate" type="text" required />
+      </div>
+
+      <div class="setting-card">
+        <div>
+          <div class="setting-label">${AR.settings.weakPcMode}</div>
+          <div class="setting-desc">${AR.settings.weakPcModeDesc}</div>
+        </div>
+        <input id="cfg-weak-pc" type="checkbox" />
+      </div>
+
+      <div class="setting-card">
+        <div>
+          <label class="setting-label" for="cfg-concurrency">${AR.settings.maxConcurrency}</label>
+          <div class="setting-desc">${AR.settings.maxConcurrencyDesc}</div>
+        </div>
+        <select id="cfg-concurrency" class="select">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </div>
+
+      <div class="setting-card">
+        <div>
+          <div class="setting-label">${AR.settings.avoidAv1}</div>
+          <div class="setting-desc">${AR.settings.avoidAv1Desc}</div>
+        </div>
+        <input id="cfg-avoid-av1" type="checkbox" />
+      </div>
+
+      <div class="setting-card">
+        <div>
+          <label class="setting-label" for="cfg-default-format">${AR.settings.defaultFormat}</label>
+          <div class="setting-desc">${AR.settings.defaultFormatDesc}</div>
+        </div>
+        <select id="cfg-default-format" class="select">
+          <option value="video1080p">${AR.formats.video1080p}</option>
+          <option value="video720p">${AR.formats.video720p}</option>
+          <option value="video480p">${AR.formats.video480p}</option>
+          <option value="audio_opus">${AR.formats.audio_opus}</option>
+          <option value="audio_mp3">${AR.formats.audio_mp3}</option>
+        </select>
+      </div>
+
+      <div class="setting-card">
+        <div>
+          <div class="setting-label">${AR.settings.showAd}</div>
+          <div class="setting-desc">${AR.settings.showAdDesc}</div>
+        </div>
+        <input id="cfg-show-ad" type="checkbox" />
+      </div>
+
+      <div>
+        <button id="cfg-save-btn" class="btn btn-primary" type="submit">${AR.settings.save}</button>
+      </div>
+    </form>
+  `;
+
+  const form = container.querySelector("#settings-form");
+  const downloadDirEl = container.querySelector("#cfg-download-dir");
+  const weakPcEl = container.querySelector("#cfg-weak-pc");
+  const concurrencyEl = container.querySelector("#cfg-concurrency");
+  const avoidAv1El = container.querySelector("#cfg-avoid-av1");
+  const defaultFmtEl = container.querySelector("#cfg-default-format");
+  const showAdEl = container.querySelector("#cfg-show-ad");
+
+  let current = null;
+
+  function syncConcurrencyConstraint() {
+    const isWeak = weakPcEl.checked;
+    for (const opt of concurrencyEl.options) {
+      opt.disabled = isWeak && Number(opt.value) > 2;
+    }
+    if (isWeak && Number(concurrencyEl.value) > 2) {
+      concurrencyEl.value = "2";
+    }
+  }
+
+  weakPcEl.addEventListener("change", syncConcurrencyConstraint);
+
+  function render(settings) {
+    if (!settings) return;
+    current = settings;
+    downloadDirEl.value = settings.download_dir || "";
+    weakPcEl.checked = Boolean(settings.weak_pc_mode);
+    concurrencyEl.value = String(settings.max_concurrent_downloads || 2);
+    avoidAv1El.checked = Boolean(settings.avoid_av1);
+    defaultFmtEl.value = settings.default_format || "video720p";
+    showAdEl.checked = !settings.ad_dismissed;
+    syncConcurrencyConstraint();
+  }
+
+  form.addEventListener("submit", async (evt) => {
+    evt.preventDefault();
+    if (!current) return;
+
+    const payload = {
+      ...current,
+      download_dir: downloadDirEl.value.trim(),
+      weak_pc_mode: weakPcEl.checked,
+      max_concurrent_downloads: Number(concurrencyEl.value),
+      avoid_av1: avoidAv1El.checked,
+      default_format: defaultFmtEl.value,
+      ad_dismissed: !showAdEl.checked,
+    };
+
+    try {
+      await invokeCommand("update_settings", { settings: payload });
+      ctx.showToast(AR.settings.savedToast);
+    } catch (err) {
+      ctx.showToast(translateError(err));
+    }
+  });
+
+  return { render };
+}

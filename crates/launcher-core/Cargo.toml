@@ -1,0 +1,38 @@
+[package]
+name = "launcher-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Enable this feature after uncommenting the external `mediahub-rs` dependency below.
+mediahub-engine = []
+
+[dependencies]
+# Core async runtime & concurrency primitives (no GUI / web / Tauri deps!)
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "fs", "macros", "process", "io-util"] }
+async-trait = "0.1"
+
+# Serialization & typed errors
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# Structured diagnostics
+tracing = "0.1"
+
+# ------------------------------------------------------------------------------
+# External `mediahub-rs` library dependency (strictly outside this repo)
+# ------------------------------------------------------------------------------
+# Uncomment ONE of the following lines once `mediahub-rs` exposes its library crate,
+# and change `mediahub-engine = ["dep:mediahub-rs"]` under [features] above:
+#
+# Option A: Local sibling checkout during active development
+# mediahub-rs = { path = "../../../mediahub-rs", optional = true }
+#
+# Option B: Pinned Git tag / commit for reproducible builds
+# mediahub-rs = { git = "https://github.com/MarwanMohsenAhmed/mediahub-rs.git", tag = "v0.1.0-beta.1", optional = true }

@@ -1,0 +1,37 @@
+# MediaHub Launcher — Standalone Cargo Workspace
+#
+# This repository is strictly separate from `mediahub-rs`.
+# It links `mediahub-rs` only as an external library dependency inside
+# `crates/launcher-core` behind the `EnginePort` abstraction.
+
+[workspace]
+resolver = "2"
+members = [
+    "crates/launcher-core",
+    "crates/shell-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["MediaHub Launcher Contributors"]
+
+# Strict library hygiene matching mediahub-rs standards:
+# zero panics, zero unwraps, zero expects in production code.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+# Release profile tuned for small binary size and fast cold startup on weak PCs
+# (e.g., AMD Ryzen 3 3400G).
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

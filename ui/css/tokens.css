@@ -1,0 +1,63 @@
+/* Design tokens tuned for dark-mode clarity, Arabic legibility, and weak-PC GPU efficiency.
+ * Intentionally avoids expensive backdrop-filter blur and heavy box-shadows. */
+
+:root {
+  /* Surface hierarchy */
+  --bg-canvas: #0d1117;
+  --bg-surface: #151b23;
+  --bg-elevated: #1c2430;
+  --bg-hover: #232d3b;
+
+  /* Borders */
+  --border-subtle: #283344;
+  --border-strong: #37465c;
+
+  /* Text */
+  --text-primary: #eef2f7;
+  --text-secondary: #9fb0c6;
+  --text-muted: #708299;
+
+  /* Brand & semantic accents */
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  /* Layout metrics */
+  --nav-width: 224px;
+  --ad-width: 256px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  /* System Arabic font stack — zero external font downloads for instant startup */
+  --font-ui: "Segoe UI", "Tahoma", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Isolate LTR tokens (paths, speeds, percentages, URLs) inside Arabic RTL prose */
+.ltr-isolate {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}

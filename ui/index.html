@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ميديا هب — MediaHub Launcher</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Right-edge (inline-start in RTL) Navigation Rail -->
+    <aside class="nav-rail" aria-label="التنقل الرئيسي">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">▶</div>
+        <div class="brand-text">
+          <strong class="brand-title">ميديا هب</strong>
+          <span class="brand-subtitle ltr-isolate">MediaHub Launcher</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" role="tablist" aria-orientation="vertical">
+        <button class="nav-btn is-active" data-view="search" role="tab" aria-selected="true">
+          <span class="nav-icon" aria-hidden="true">⌕</span>
+          <span class="nav-label">البحث</span>
+        </button>
+
+        <button class="nav-btn" data-view="queue" role="tab" aria-selected="false">
+          <span class="nav-icon" aria-hidden="true">⇩</span>
+          <span class="nav-label">قائمة التنزيل</span>
+          <span id="nav-queue-badge" class="nav-badge" hidden>0</span>
+        </button>
+
+        <button class="nav-btn" data-view="library" role="tab" aria-selected="false">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          <span class="nav-label">المكتبة</span>
+          <span id="nav-library-badge" class="nav-badge" hidden>0</span>
+        </button>
+
+        <button class="nav-btn" data-view="settings" role="tab" aria-selected="false">
+          <span class="nav-icon" aria-hidden="true">⚙</span>
+          <span class="nav-label">الإعدادات</span>
+        </button>
+      </nav>
+
+      <div class="nav-footer">
+        <div id="weak-pc-pill" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="weak-pc-pill-text">وضع الأداء الخفيف مفعّل</span>
+        </div>
+        <div id="engine-meta" class="engine-meta ltr-isolate">engine: ...</div>
+      </div>
+    </aside>
+
+    <!-- Center Main Workspace -->
+    <main class="workspace">
+      <!-- Persistent Overall Queue Progress Strip (visible whenever queue has items) -->
+      <section id="overall-progress-bar" class="overall-strip" hidden aria-live="polite">
+        <div class="overall-strip-top">
+          <span id="overall-strip-label" class="overall-label">جاري التنزيل...</span>
+          <span id="overall-strip-stats" class="overall-stats ltr-isolate">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="overall-strip-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </section>
+
+      <!-- Toast Notification Banner -->
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+      <!-- Screen 1: Search -->
+      <section id="view-search" class="view-panel is-active" role="tabpanel"></section>
+
+      <!-- Screen 2: Download Queue -->
+      <section id="view-queue" class="view-panel" role="tabpanel" hidden></section>
+
+      <!-- Screen 3: Library -->
+      <section id="view-library" class="view-panel" role="tabpanel" hidden></section>
+
+      <!-- Screen 4: Settings -->
+      <section id="view-settings" class="view-panel" role="tabpanel" hidden></section>
+    </main>
+
+    <!-- Left-edge (inline-end in RTL) Closable Side Ad Placeholder -->
+    <aside id="side-ad-rail" class="ad-rail" aria-label="مساحة إعلانية">
+      <div class="ad-card">
+        <div class="ad-card-header">
+          <span class="ad-tag">إعلان</span>
+          <button
+            id="btn-dismiss-ad"
+            class="ad-close-btn"
+            type="button"
+            title="إغلاق الإعلان"
+            aria-label="إغلاق الإعلان"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="ad-visual" aria-hidden="true">
+          <span class="ad-visual-badge">240 × 320</span>
+        </div>
+
+        <h3 class="ad-title">مساحة إعلانية اختيارية</h3>
+        <p class="ad-body">
+          تدعم هذه المساحة تطوير مشغّل ميديا هب المجاني. يمكنك إغلاقها في أي وقت من الزر أعلاه،
+          وإعادة إظهارها لاحقاً من الإعدادات.
+        </p>
+
+        <button id="btn-dismiss-ad-secondary" class="btn btn-ghost btn-full" type="button">
+          إخفاء هذه المساحة
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
