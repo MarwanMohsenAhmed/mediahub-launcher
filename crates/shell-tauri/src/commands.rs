@@ -91,18 +91,18 @@ pub async fn cancel_download(
 }
 
 #[tauri::command]
-pub async fn clear_finished_downloads(state: State<'_, AppState>) -> QueueSnapshot {
-    state.service.clear_finished().await
+pub async fn clear_finished_downloads(state: State<'_, AppState>) -> Result<QueueSnapshot, ErrorPayload> {
+    Ok(state.service.clear_finished().await)
 }
 
 #[tauri::command]
-pub async fn get_queue_snapshot(state: State<'_, AppState>) -> QueueSnapshot {
-    state.service.get_queue_snapshot().await
+pub async fn get_queue_snapshot(state: State<'_, AppState>) -> Result<QueueSnapshot, ErrorPayload> {
+    Ok(state.service.get_queue_snapshot().await)
 }
 
 #[tauri::command]
-pub async fn get_library(state: State<'_, AppState>) -> Vec<LibraryItem> {
-    state.service.get_library().await
+pub async fn get_library(state: State<'_, AppState>) -> Result<Vec<LibraryItem>, ErrorPayload> {
+    Ok(state.service.get_library().await)
 }
 
 #[tauri::command]
@@ -118,8 +118,8 @@ pub async fn remove_library_item(
 }
 
 #[tauri::command]
-pub async fn get_settings(state: State<'_, AppState>) -> AppSettings {
-    state.service.get_settings().await
+pub async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, ErrorPayload> {
+    Ok(state.service.get_settings().await)
 }
 
 #[tauri::command]
