@@ -10,7 +10,9 @@ use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use launcher_core::{EnginePort, LauncherService, MockEngine};
+#[cfg(not(feature = "mediahub-engine"))]
+use launcher_core::MockEngine;
+use launcher_core::{EnginePort, LauncherService};
 use tauri::Manager;
 use tracing::{error, info, warn};
 
@@ -57,7 +59,9 @@ fn init_logging(app_data_dir: &Path) {
         }
     }
 
-    let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .try_init();
 }
 
 /// Launches the Tauri v2 desktop application.

@@ -41,20 +41,34 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
-      - name: Test core
-        run: cargo test -p launcher-core --features mediahub-engine
+      - name: Test core (mock + real engine features)
+        run: |
+          cargo test -p launcher-core
+          cargo test -p launcher-core --features mediahub-engine
 
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
 
       - name: Build installer (real engine feature)
         working-directory: crates/shell-tauri
+        shell: bash
         env:
-          # Optional release code-signing secrets (configure in GitHub repository secrets):
+          # Optional release code-signing secrets (configure in GitHub repository secrets).
+          # Empty values are explicitly unset below so Tauri/codesign never receives "".
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-        run: cargo tauri build --features mediahub-engine --bundles ${{ matrix.bundles }}
+        run: |
+          if [ -z "${TAURI_SIGNING_PRIVATE_KEY//[[:space:]]/}" ]; then
+            unset TAURI_SIGNING_PRIVATE_KEY
+            unset TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+          elif [ -z "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
+            unset TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+          fi
+          if [ -z "${APPLE_SIGNING_IDENTITY//[[:space:]]/}" ]; then
+            unset APPLE_SIGNING_IDENTITY
+          fi
+          cargo tauri build --features mediahub-engine --bundles "${{ matrix.bundles }}"
 
       - uses: actions/upload-artifact@v4
         with:
