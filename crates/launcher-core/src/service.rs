@@ -255,13 +255,21 @@ mod tests {
             .await?;
         assert_eq!(job.status, JobStatus::Queued);
 
-        tokio::time::sleep(Duration::from_millis(120)).await;
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+        let (snap, library) = loop {
+            let snap = svc.get_queue_snapshot().await;
+            let library = svc.get_library().await;
+            if snap.summary.completed_jobs == 1 && library.len() == 1 {
+                break (snap, library);
+            }
+            if tokio::time::Instant::now() >= deadline {
+                break (snap, library);
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        };
 
-        let snap = svc.get_queue_snapshot().await;
         assert_eq!(snap.summary.completed_jobs, 1);
         assert!((snap.summary.overall_percent - 100.0).abs() < 0.01);
-
-        let library = svc.get_library().await;
         assert_eq!(library.len(), 1);
 
         let _ = std::fs::remove_dir_all(dir);
@@ -333,7 +341,11 @@ mod tests {
                     estimated_size_bytes: 1024 * 1024,
                 })
                 .await?;
-            tokio::time::sleep(Duration::from_millis(30)).await;
+            let queue_path = dir.join("queue.json");
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+            while !queue_path.exists() && tokio::time::Instant::now() < deadline {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
         }
 
         // Simulate app restart with same data_dir.

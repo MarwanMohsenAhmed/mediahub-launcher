@@ -59,9 +59,7 @@ fn init_logging(app_data_dir: &Path) {
         }
     }
 
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .try_init();
+    let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
 }
 
 /// Launches the Tauri v2 desktop application.

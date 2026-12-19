@@ -18,12 +18,12 @@ fn rss_kb() -> u64 {
         .unwrap_or(0)
 }
 fn pct(mut v: Vec<f64>, p: f64) -> f64 {
-    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    v.sort_by(f64::total_cmp);
     v[((v.len() - 1) as f64 * p) as usize]
 }
 
 #[tokio::main]
-async fn main() {
+async fn main() -> launcher_core::Result<()> {
     let dir = std::env::temp_dir().join("mediahub-launcher-perf");
     let _ = std::fs::remove_dir_all(&dir);
     // startup: 20 cold service constructions
@@ -59,8 +59,7 @@ async fn main() {
                 text: "rust".into(),
                 limit: 10,
             })
-            .await
-            .unwrap();
+            .await?;
         searches.push(t.elapsed().as_secs_f64() * 1000.0);
         std::hint::black_box(r.len());
     }
@@ -82,8 +81,7 @@ async fn main() {
             format: DownloadFormat::Video720p,
             estimated_size_bytes: 10_000_000,
         })
-        .await
-        .unwrap();
+        .await?;
     }
     let enqueue_ms = t.elapsed().as_secs_f64() * 1000.0;
     let mut events = 0u64;
@@ -125,4 +123,5 @@ async fn main() {
         pct(snaps, 0.95)
     );
     println!("rss_mb={:.1}", rss_kb() as f64 / 1024.0);
+    Ok(())
 }

@@ -66,7 +66,6 @@ fn configure_child_process(cmd: &mut Command) {
 
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
         // CREATE_NO_WINDOW (0x08000000) prevents console window flash on Windows.
         cmd.creation_flags(0x0800_0000);
     }
@@ -84,7 +83,6 @@ async fn terminate_process_tree(child: &mut Child) {
     if let Some(pid) = child.id() {
         #[cfg(windows)]
         {
-            use std::os::windows::process::CommandExt;
             let mut tk = Command::new("taskkill");
             tk.args(["/F", "/T", "/PID", &pid.to_string()])
                 .stdin(Stdio::null())
