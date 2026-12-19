@@ -9,6 +9,7 @@
 pub mod engine;
 pub mod engine_update;
 pub mod error;
+pub mod io;
 pub mod library;
 pub mod models;
 pub mod queue;
@@ -20,6 +21,6 @@ pub use engine_update::EngineUpdateStatus;
 pub use error::{ErrorCode, LauncherError, Result};
 pub use models::{
     AppSettings, DownloadFormat, DownloadJob, EnqueueRequest, JobStatus, LauncherEvent,
-    LibraryItem, MediaSearchResult, QueueSnapshot, QueueSummary, SearchQuery,
+    LibraryItem, MediaSearchResult, QueueSnapshot, QueueSummary, SearchQuery, SettingsPatch,
 };
 pub use service::LauncherService;

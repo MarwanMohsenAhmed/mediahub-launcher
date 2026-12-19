@@ -1,7 +1,7 @@
 //! Typed error definitions for `launcher-core`.
 //!
 //! Errors carry a stable, machine-readable [`ErrorCode`] so UI shells can render
-//! localized Arabic messages without embedding Arabic text in Rust code.
+//! localized messages without embedding localized text in Rust code.
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -15,6 +15,7 @@ pub type Result<T> = std::result::Result<T, LauncherError>;
 pub enum ErrorCode {
     EmptyQuery,
     JobNotFound,
+    DuplicateJob,
     InvalidStateTransition,
     LibraryItemNotFound,
     InvalidSettings,
@@ -31,6 +32,9 @@ pub enum LauncherError {
 
     #[error("download job not found: {0}")]
     JobNotFound(String),
+
+    #[error("an active download already exists for this URL and format")]
+    DuplicateJob,
 
     #[error("invalid job state transition for job {job_id}: {reason}")]
     InvalidStateTransition { job_id: String, reason: String },
@@ -64,6 +68,7 @@ impl LauncherError {
         match self {
             Self::EmptyQuery => ErrorCode::EmptyQuery,
             Self::JobNotFound(_) => ErrorCode::JobNotFound,
+            Self::DuplicateJob => ErrorCode::DuplicateJob,
             Self::InvalidStateTransition { .. } => ErrorCode::InvalidStateTransition,
             Self::LibraryItemNotFound(_) => ErrorCode::LibraryItemNotFound,
             Self::InvalidSettings(_) => ErrorCode::InvalidSettings,

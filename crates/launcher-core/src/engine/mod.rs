@@ -33,6 +33,8 @@ pub struct EngineDownloadRequest {
     pub avoid_av1: bool,
     pub chunk_size_bytes: usize,
     pub start_offset_bytes: u64,
+    pub engine_hl: String,
+    pub engine_gl: String,
 }
 
 /// Incremental progress update reported by the engine during a transfer.

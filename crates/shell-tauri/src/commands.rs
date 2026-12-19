@@ -1,12 +1,15 @@
 //! Thin `#[tauri::command]` IPC handlers forwarding directly to `LauncherService`.
 //!
 //! Every handler returns `Result<T, ErrorPayload>` so the web UI receives stable,
-//! machine-readable error codes to translate into Arabic.
+//! machine-readable error codes to translate into the active UI language.
 
-use launcher_core::error::ErrorPayload;
+use std::path::Path;
+use std::process::Command;
+
+use launcher_core::error::{ErrorCode, ErrorPayload};
 use launcher_core::{
     AppSettings, DownloadJob, EngineUpdateStatus, EnqueueRequest, LibraryItem, MediaSearchResult,
-    QueueSnapshot, SearchQuery,
+    QueueSnapshot, SearchQuery, SettingsPatch,
 };
 use serde::Serialize;
 use tauri::State;
@@ -119,6 +122,68 @@ pub async fn remove_library_item(
         .map_err(|err| err.to_payload())
 }
 
+/// Reveals a downloaded library item in the OS file manager.
+/// Looks up the path strictly by `item_id` from the trusted library index so the
+/// UI cannot pass arbitrary paths or shell arguments.
+#[tauri::command]
+pub async fn open_file_folder(
+    state: State<'_, AppState>,
+    item_id: String,
+) -> Result<(), ErrorPayload> {
+    let library = state.service.get_library().await;
+    let item = library
+        .into_iter()
+        .find(|i| i.item_id == item_id)
+        .ok_or_else(|| ErrorPayload {
+            code: ErrorCode::LibraryItemNotFound,
+            detail: format!("library item not found: {item_id}"),
+        })?;
+
+    let target = Path::new(&item.file_path);
+    let canonical = std::fs::canonicalize(target).or_else(|_| {
+        target
+            .parent()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "missing parent"))
+            .and_then(std::fs::canonicalize)
+    });
+
+    let canonical = canonical.map_err(|err| ErrorPayload {
+        code: ErrorCode::IoFailure,
+        detail: format!("file or folder no longer exists: {err}"),
+    })?;
+
+    #[cfg(target_os = "windows")]
+    let spawn_res = if canonical.is_file() {
+        Command::new("explorer")
+            .arg(format!("/select,{}", canonical.display()))
+            .spawn()
+    } else {
+        Command::new("explorer").arg(&canonical).spawn()
+    };
+
+    #[cfg(target_os = "macos")]
+    let spawn_res = if canonical.is_file() {
+        Command::new("open").arg("-R").arg(&canonical).spawn()
+    } else {
+        Command::new("open").arg(&canonical).spawn()
+    };
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let spawn_res = {
+        let dir = if canonical.is_file() {
+            canonical.parent().unwrap_or(canonical.as_path())
+        } else {
+            canonical.as_path()
+        };
+        Command::new("xdg-open").arg(dir).spawn()
+    };
+
+    spawn_res.map(|_| ()).map_err(|err| ErrorPayload {
+        code: ErrorCode::IoFailure,
+        detail: format!("failed to open file manager: {err}"),
+    })
+}
+
 #[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, ErrorPayload> {
     Ok(state.service.get_settings().await)
@@ -137,11 +202,24 @@ pub async fn update_settings(
 }
 
 #[tauri::command]
+pub async fn patch_settings(
+    state: State<'_, AppState>,
+    patch: SettingsPatch,
+) -> Result<AppSettings, ErrorPayload> {
+    state
+        .service
+        .patch_settings(patch)
+        .await
+        .map_err(|err| err.to_payload())
+}
+
+#[tauri::command]
 pub async fn get_engine_update_status(
     state: State<'_, AppState>,
 ) -> Result<EngineUpdateStatus, ErrorPayload> {
     Ok(state.service.engine_update_status())
 }
+
 #[tauri::command]
 pub async fn check_engine_update(
     state: State<'_, AppState>,
@@ -152,6 +230,7 @@ pub async fn check_engine_update(
         .await
         .map_err(|e| e.to_payload())
 }
+
 #[tauri::command]
 pub async fn apply_engine_update(
     state: State<'_, AppState>,
@@ -162,6 +241,7 @@ pub async fn apply_engine_update(
         .await
         .map_err(|e| e.to_payload())
 }
+
 #[tauri::command]
 pub async fn rollback_engine_update(
     state: State<'_, AppState>,

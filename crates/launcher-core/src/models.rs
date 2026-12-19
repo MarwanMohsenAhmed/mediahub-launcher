@@ -149,6 +149,22 @@ pub struct AppSettings {
     pub ui_language: String,
 }
 
+/// Partial update payload applied atomically to persisted [`AppSettings`].
+/// Prevents concurrent UI writes (e.g. dismissing the side ad) from clobbering
+/// unsaved or recently saved settings fields.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SettingsPatch {
+    pub download_dir: Option<String>,
+    pub weak_pc_mode: Option<bool>,
+    pub max_concurrent_downloads: Option<usize>,
+    pub avoid_av1: Option<bool>,
+    pub default_format: Option<DownloadFormat>,
+    pub engine_hl: Option<String>,
+    pub engine_gl: Option<String>,
+    pub ad_dismissed: Option<bool>,
+    pub ui_language: Option<String>,
+}
+
 fn default_ui_language() -> String {
     "ar".to_string()
 }
@@ -181,6 +197,37 @@ impl AppSettings {
             512 * 1024
         } else {
             1024 * 1024
+        }
+    }
+
+    /// Applies a partial [`SettingsPatch`] in place.
+    pub fn apply_patch(&mut self, patch: SettingsPatch) {
+        if let Some(v) = patch.download_dir {
+            self.download_dir = v;
+        }
+        if let Some(v) = patch.weak_pc_mode {
+            self.weak_pc_mode = v;
+        }
+        if let Some(v) = patch.max_concurrent_downloads {
+            self.max_concurrent_downloads = v;
+        }
+        if let Some(v) = patch.avoid_av1 {
+            self.avoid_av1 = v;
+        }
+        if let Some(v) = patch.default_format {
+            self.default_format = v;
+        }
+        if let Some(v) = patch.engine_hl {
+            self.engine_hl = v;
+        }
+        if let Some(v) = patch.engine_gl {
+            self.engine_gl = v;
+        }
+        if let Some(v) = patch.ad_dismissed {
+            self.ad_dismissed = v;
+        }
+        if let Some(v) = patch.ui_language {
+            self.ui_language = v;
         }
     }
 }

@@ -1,4 +1,4 @@
-//! Local downloaded media library index persisted as JSON.
+//! Local downloaded media library index persisted atomically as JSON.
 //!
 //! Keeps startup fast and dependency-free (no SQLite C build required for the
 //! vertical slice). Can be swapped to SQLite behind this same module later if
@@ -10,6 +10,7 @@ use tokio::fs;
 use tracing::warn;
 
 use crate::error::{LauncherError, Result};
+use crate::io::atomic_write_string;
 use crate::models::LibraryItem;
 
 /// Manages the persisted catalog of completed downloads.
@@ -40,14 +41,18 @@ impl LibraryStore {
         }
     }
 
-    /// Persists the full library snapshot to disk.
+    /// Atomically persists the full library snapshot to disk.
     pub async fn save(&self, items: &[LibraryItem]) -> Result<()> {
-        if let Some(parent) = self.file_path.parent() {
-            fs::create_dir_all(parent).await?;
-        }
         let serialized = serde_json::to_string_pretty(items)?;
-        fs::write(&self.file_path, serialized).await?;
-        Ok(())
+        atomic_write_string(&self.file_path, &serialized).await
+    }
+
+    /// Inserts `item` at the front, replacing any prior entry with the same non-empty `file_path`.
+    pub fn upsert_in_memory(items: &mut Vec<LibraryItem>, item: LibraryItem) {
+        if !item.file_path.is_empty() {
+            items.retain(|existing| existing.file_path != item.file_path);
+        }
+        items.insert(0, item);
     }
 
     /// Helper that removes an item by ID or returns [`LauncherError::LibraryItemNotFound`].

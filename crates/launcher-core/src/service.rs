@@ -6,19 +6,19 @@
 //! - A future `crates/shell-gpui` holds the exact same `Arc<LauncherService>`
 //!   and subscribes to `service.subscribe()` with zero changes here.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tokio::sync::{broadcast, RwLock};
 
 use crate::engine::EnginePort;
-use crate::error::Result;
+use crate::error::{LauncherError, Result};
 use crate::library::LibraryStore;
 use crate::models::{
     AppSettings, DownloadJob, EnqueueRequest, LauncherEvent, LibraryItem, MediaSearchResult,
-    QueueSnapshot, SearchQuery,
+    QueueSnapshot, SearchQuery, SettingsPatch,
 };
-use crate::queue::DownloadQueue;
+use crate::queue::{DownloadQueue, QueueStore};
 use crate::settings::SettingsStore;
 
 /// Capacity of the broadcast channel for shell push events.
@@ -37,7 +37,8 @@ pub struct LauncherService {
 }
 
 impl LauncherService {
-    /// Initializes persistent stores, loads saved state, and wires the queue.
+    /// Initializes persistent stores, loads saved state (recovering any
+    /// interrupted downloads to `Paused`), and wires the queue.
     pub async fn new(
         data_dir: PathBuf,
         default_download_dir: String,
@@ -52,13 +53,18 @@ impl LauncherService {
         let initial_library = library_store.load().await;
         let library_items = Arc::new(RwLock::new(initial_library));
 
+        let queue_store = QueueStore::new(&data_dir);
+        let recovered_jobs = queue_store.load_recovered().await;
+
         let (events_tx, _) = broadcast::channel(EVENT_BUS_CAPACITY);
 
-        let queue = DownloadQueue::new(
+        let queue = DownloadQueue::with_store(
             Arc::clone(&engine),
             Arc::clone(&settings),
             Arc::clone(&library_items),
             library_store.clone(),
+            queue_store,
+            recovered_jobs,
             events_tx.clone(),
             initial_concurrency,
         );
@@ -75,7 +81,12 @@ impl LauncherService {
         }
     }
 
-    /// Returns the active engine name (e.g. `"mock-engine"` or `"mediahub-rs"`).
+    /// Returns the launcher's persistent data directory.
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
+    }
+
+    /// Returns the active engine name (e.g. `"mock-engine"` or `"mediahub-rs (mh binary)"`).
     pub fn engine_name(&self) -> &'static str {
         self.engine.engine_name()
     }
@@ -144,12 +155,27 @@ impl LauncherService {
     pub async fn check_engine_update(&self) -> Result<crate::engine_update::EngineUpdateStatus> {
         crate::engine_update::check_engine_update(&self.data_dir).await
     }
+
     pub async fn apply_engine_update(&self) -> Result<crate::engine_update::EngineUpdateStatus> {
+        if self.queue.has_active_downloads().await {
+            return Err(LauncherError::EngineFailure(
+                "cannot update engine while downloads are active; pause or finish them first"
+                    .into(),
+            ));
+        }
         crate::engine_update::apply_engine_update(&self.data_dir).await
     }
+
     pub async fn rollback_engine_update(&self) -> Result<crate::engine_update::EngineUpdateStatus> {
+        if self.queue.has_active_downloads().await {
+            return Err(LauncherError::EngineFailure(
+                "cannot roll back engine while downloads are active; pause or finish them first"
+                    .into(),
+            ));
+        }
         crate::engine_update::rollback_engine_update(&self.data_dir).await
     }
+
     pub fn engine_update_status(&self) -> crate::engine_update::EngineUpdateStatus {
         crate::engine_update::local_status(&self.data_dir)
     }
@@ -161,7 +187,6 @@ impl LauncherService {
 
     /// Validates, persists, and applies updated application settings.
     pub async fn update_settings(&self, mut next: AppSettings) -> Result<AppSettings> {
-        // Enforce weak-PC concurrency cap automatically when weak_pc_mode is on.
         if next.weak_pc_mode && next.max_concurrent_downloads > 2 {
             next.max_concurrent_downloads = 2;
         }
@@ -177,6 +202,13 @@ impl LauncherService {
             .events_tx
             .send(LauncherEvent::SettingsChanged(next.clone()));
         Ok(next)
+    }
+
+    /// Applies a partial [`SettingsPatch`] atomically without clobbering other fields.
+    pub async fn patch_settings(&self, patch: SettingsPatch) -> Result<AppSettings> {
+        let mut next = self.settings.read().await.clone();
+        next.apply_patch(patch);
+        self.update_settings(next).await
     }
 }
 
@@ -223,7 +255,6 @@ mod tests {
             .await?;
         assert_eq!(job.status, JobStatus::Queued);
 
-        // Wait briefly for the fast mock engine to finish.
         tokio::time::sleep(Duration::from_millis(120)).await;
 
         let snap = svc.get_queue_snapshot().await;
@@ -252,6 +283,90 @@ mod tests {
         let saved = svc.update_settings(cfg).await?;
         assert_eq!(saved.max_concurrent_downloads, 2);
         assert!(saved.ad_dismissed);
+
+        let _ = std::fs::remove_dir_all(dir);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn patch_settings_preserves_other_fields() -> Result<()> {
+        let dir = unique_temp_dir("patch");
+        let engine = Arc::new(MockEngine::with_tick_interval(Duration::from_millis(5)));
+        let svc =
+            LauncherService::new(dir.clone(), dir.to_string_lossy().into_owned(), engine).await;
+
+        let mut cfg = svc.get_settings().await;
+        cfg.ui_language = "en".into();
+        svc.update_settings(cfg).await?;
+
+        let patched = svc
+            .patch_settings(SettingsPatch {
+                ad_dismissed: Some(true),
+                ..SettingsPatch::default()
+            })
+            .await?;
+        assert!(patched.ad_dismissed);
+        assert_eq!(patched.ui_language, "en");
+
+        let _ = std::fs::remove_dir_all(dir);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn queue_recovers_interrupted_jobs_as_paused_on_restart() -> Result<()> {
+        let dir = unique_temp_dir("recover");
+        let engine = Arc::new(MockEngine::with_tick_interval(Duration::from_millis(200)));
+        {
+            let svc = LauncherService::new(
+                dir.clone(),
+                dir.to_string_lossy().into_owned(),
+                engine.clone(),
+            )
+            .await;
+            let _ = svc
+                .enqueue(EnqueueRequest {
+                    media_id: "m1".into(),
+                    title: "Test".into(),
+                    channel: "Ch".into(),
+                    source_url: "https://example.com/1".into(),
+                    format: DownloadFormat::Video720p,
+                    estimated_size_bytes: 1024 * 1024,
+                })
+                .await?;
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
+
+        // Simulate app restart with same data_dir.
+        let svc2 =
+            LauncherService::new(dir.clone(), dir.to_string_lossy().into_owned(), engine).await;
+        let snap = svc2.get_queue_snapshot().await;
+        assert_eq!(snap.jobs.len(), 1);
+        assert_eq!(snap.jobs[0].status, JobStatus::Paused);
+
+        let _ = std::fs::remove_dir_all(dir);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn engine_update_rejected_while_download_is_active() -> Result<()> {
+        let dir = unique_temp_dir("active_upd");
+        let engine = Arc::new(MockEngine::with_tick_interval(Duration::from_millis(200)));
+        let svc =
+            LauncherService::new(dir.clone(), dir.to_string_lossy().into_owned(), engine).await;
+
+        let _ = svc
+            .enqueue(EnqueueRequest {
+                media_id: "m1".into(),
+                title: "Test".into(),
+                channel: "Ch".into(),
+                source_url: "https://example.com/2".into(),
+                format: DownloadFormat::Video720p,
+                estimated_size_bytes: 1024 * 1024,
+            })
+            .await?;
+
+        assert!(svc.apply_engine_update().await.is_err());
+        assert!(svc.rollback_engine_update().await.is_err());
 
         let _ = std::fs::remove_dir_all(dir);
         Ok(())

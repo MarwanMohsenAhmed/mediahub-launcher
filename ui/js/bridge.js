@@ -4,7 +4,7 @@
  * Inside Tauri v2 (`withGlobalTauri: true`), calls go directly over
  * `window.__TAURI__.core.invoke` and `window.__TAURI__.event.listen`.
  * When opened directly in a browser for quick RTL layout inspection,
- * falls back seamlessly to a tiny in-browser simulator.
+ * falls back seamlessly to an in-browser simulator matching `launcher-core`.
  */
 
 const isTauri = () => Boolean(window.__TAURI__ && window.__TAURI__.core);
@@ -56,6 +56,14 @@ function emitBrowserEvent(event) {
   }
 }
 
+function stopBrowserTimer(jobId) {
+  const existing = browserState.timers.get(jobId);
+  if (existing) {
+    clearInterval(existing);
+    browserState.timers.delete(jobId);
+  }
+}
+
 function computeBrowserSummary() {
   let active = 0;
   let queued = 0;
@@ -93,25 +101,25 @@ function computeBrowserSummary() {
 }
 
 function startBrowserJob(job) {
+  stopBrowserTimer(job.job_id);
   job.status = "downloading";
   const timer = setInterval(() => {
     if (job.status !== "downloading") {
-      clearInterval(timer);
-      browserState.timers.delete(job.job_id);
+      stopBrowserTimer(job.job_id);
       return;
     }
     const step = 3_200_000;
     job.bytes_downloaded = Math.min(job.total_bytes, job.bytes_downloaded + step);
     job.speed_bytes_per_sec = 3_600_000;
-    job.progress_percent = (job.bytes_downloaded / job.total_bytes) * 100;
+    job.progress_percent = job.total_bytes > 0 ? (job.bytes_downloaded / job.total_bytes) * 100 : 100;
 
     if (job.bytes_downloaded >= job.total_bytes) {
       job.status = "completed";
       job.speed_bytes_per_sec = 0;
       job.output_path = `${browserState.settings.download_dir}\\${job.media_id}.mp4`;
-      clearInterval(timer);
-      browserState.timers.delete(job.job_id);
+      stopBrowserTimer(job.job_id);
 
+      browserState.library = browserState.library.filter((i) => i.file_path !== job.output_path);
       browserState.library.unshift({
         item_id: `lib_${job.job_id}`,
         media_id: job.media_id,
@@ -148,6 +156,15 @@ async function browserFallbackInvoke(command, args) {
       emitBrowserEvent({ type: "settings_changed", payload: { ...next } });
       return { ...next };
     }
+    case "patch_settings": {
+      const next = { ...browserState.settings, ...(args.patch || {}) };
+      if (next.weak_pc_mode && next.max_concurrent_downloads > 2) {
+        next.max_concurrent_downloads = 2;
+      }
+      browserState.settings = next;
+      emitBrowserEvent({ type: "settings_changed", payload: { ...next } });
+      return { ...next };
+    }
     case "search_media": {
       const text = (args.query?.text || "").trim();
       if (!text) throw { code: "empty_query", detail: "empty query" };
@@ -176,6 +193,14 @@ async function browserFallbackInvoke(command, args) {
     }
     case "enqueue_download": {
       const req = args.request;
+      const dup = browserState.jobs.some(
+        (j) =>
+          (j.status === "queued" || j.status === "downloading" || j.status === "paused") &&
+          j.source_url === req.source_url &&
+          j.format === req.format,
+      );
+      if (dup) throw { code: "duplicate_job", detail: "duplicate active job" };
+
       const job = {
         job_id: `job_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
         media_id: req.media_id,
@@ -202,34 +227,42 @@ async function browserFallbackInvoke(command, args) {
     }
     case "pause_download": {
       const job = browserState.jobs.find((j) => j.job_id === args.jobId);
-      if (job) {
-        job.status = "paused";
-        job.speed_bytes_per_sec = 0;
-        emitBrowserEvent({
-          type: "job_updated",
-          payload: { job: { ...job }, summary: computeBrowserSummary() },
-        });
+      if (!job) throw { code: "job_not_found", detail: "not found" };
+      if (job.status !== "queued" && job.status !== "downloading") {
+        throw { code: "invalid_state_transition", detail: "cannot pause" };
       }
-      return job;
+      stopBrowserTimer(job.job_id);
+      job.status = "paused";
+      job.speed_bytes_per_sec = 0;
+      emitBrowserEvent({
+        type: "job_updated",
+        payload: { job: { ...job }, summary: computeBrowserSummary() },
+      });
+      return { ...job };
     }
     case "resume_download": {
       const job = browserState.jobs.find((j) => j.job_id === args.jobId);
-      if (job) {
-        startBrowserJob(job);
+      if (!job) throw { code: "job_not_found", detail: "not found" };
+      if (job.status !== "paused" && job.status !== "failed") {
+        throw { code: "invalid_state_transition", detail: "cannot resume" };
       }
-      return job;
+      startBrowserJob(job);
+      return { ...job };
     }
     case "cancel_download": {
       const job = browserState.jobs.find((j) => j.job_id === args.jobId);
-      if (job) {
-        job.status = "canceled";
-        job.speed_bytes_per_sec = 0;
-        emitBrowserEvent({
-          type: "job_updated",
-          payload: { job: { ...job }, summary: computeBrowserSummary() },
-        });
+      if (!job) throw { code: "job_not_found", detail: "not found" };
+      if (job.status !== "queued" && job.status !== "downloading" && job.status !== "paused") {
+        throw { code: "invalid_state_transition", detail: "cannot cancel" };
       }
-      return job;
+      stopBrowserTimer(job.job_id);
+      job.status = "canceled";
+      job.speed_bytes_per_sec = 0;
+      emitBrowserEvent({
+        type: "job_updated",
+        payload: { job: { ...job }, summary: computeBrowserSummary() },
+      });
+      return { ...job };
     }
     case "clear_finished_downloads": {
       browserState.jobs = browserState.jobs.filter(
@@ -247,14 +280,40 @@ async function browserFallbackInvoke(command, args) {
       browserState.library = browserState.library.filter((i) => i.item_id !== args.itemId);
       emitBrowserEvent({ type: "library_changed", payload: [...browserState.library] });
       return [...browserState.library];
+    case "open_file_folder":
+      return null;
     case "get_engine_update_status":
-      return { installed_version: null, available_version: null, update_available: false, rollback_available: false, asset_size_bytes: null };
+      return {
+        installed_version: null,
+        available_version: null,
+        update_available: false,
+        rollback_available: false,
+        asset_size_bytes: null,
+      };
     case "check_engine_update":
-      return { installed_version: null, available_version: "0.2.0-beta.1", update_available: true, rollback_available: false, asset_size_bytes: 3689458 };
+      return {
+        installed_version: null,
+        available_version: "0.2.0-beta.1",
+        update_available: true,
+        rollback_available: false,
+        asset_size_bytes: 3689458,
+      };
     case "apply_engine_update":
-      return { installed_version: "0.2.0-beta.1", available_version: "0.2.0-beta.1", update_available: false, rollback_available: true, asset_size_bytes: 3689458 };
+      return {
+        installed_version: "0.2.0-beta.1",
+        available_version: "0.2.0-beta.1",
+        update_available: false,
+        rollback_available: true,
+        asset_size_bytes: 3689458,
+      };
     case "rollback_engine_update":
-      return { installed_version: "0.1.0", available_version: null, update_available: false, rollback_available: true, asset_size_bytes: null };
+      return {
+        installed_version: "0.1.0",
+        available_version: null,
+        update_available: false,
+        rollback_available: true,
+        asset_size_bytes: null,
+      };
     default:
       throw new Error(`Unknown command: ${command}`);
   }

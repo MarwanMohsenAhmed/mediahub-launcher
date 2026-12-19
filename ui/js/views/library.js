@@ -1,9 +1,11 @@
 /**
- * Library view: displays completed downloads with instant client-side filtering.
+ * Library view: displays completed downloads with debounced client-side filtering
+ * and safe "Open folder" integration.
  */
 
-import { S as AR, formatBytes, translateError } from "../i18n/index.js";
+import { S, formatBytes, translateError } from "../i18n/index.js";
 import { invokeCommand } from "../bridge.js";
+import { debounce, escapeHtml } from "../utils.js";
 
 export function mountLibraryView(container, ctx) {
   let items = [];
@@ -12,8 +14,8 @@ export function mountLibraryView(container, ctx) {
   container.innerHTML = `
     <div class="view-header">
       <div>
-        <h1 class="view-title">${AR.library.title}</h1>
-        <p class="view-subtitle">${AR.library.subtitle}</p>
+        <h1 class="view-title">${escapeHtml(S.library.title)}</h1>
+        <p class="view-subtitle">${escapeHtml(S.library.subtitle)}</p>
       </div>
     </div>
 
@@ -22,7 +24,7 @@ export function mountLibraryView(container, ctx) {
         id="library-filter"
         class="input"
         type="search"
-        placeholder="${AR.library.filterPlaceholder}"
+        placeholder="${escapeHtml(S.library.filterPlaceholder)}"
         autocomplete="off"
       />
     </div>
@@ -33,23 +35,26 @@ export function mountLibraryView(container, ctx) {
   const filterInput = container.querySelector("#library-filter");
   const listEl = container.querySelector("#library-list");
 
-  filterInput.addEventListener("input", () => {
+  const onFilterChange = debounce(() => {
     filterText = filterInput.value.trim().toLowerCase();
     render(items);
-  });
+  }, 150);
+
+  filterInput.addEventListener("input", onFilterChange);
 
   function render(nextItems) {
     items = nextItems || [];
     const visible = filterText
       ? items.filter(
           (i) =>
-            i.title.toLowerCase().includes(filterText) ||
-            i.channel.toLowerCase().includes(filterText),
+            String(i.title || "").toLowerCase().includes(filterText) ||
+            String(i.channel || "").toLowerCase().includes(filterText),
         )
       : items;
 
     if (visible.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">${AR.library.empty}</div>`;
+      const msg = items.length > 0 && filterText ? S.library.noMatches : S.library.empty;
+      listEl.innerHTML = `<div class="empty-state">${escapeHtml(msg)}</div>`;
       return;
     }
 
@@ -58,28 +63,44 @@ export function mountLibraryView(container, ctx) {
       const card = document.createElement("article");
       card.className = "media-card";
       card.innerHTML = `
-        <div class="media-thumb" style="background: #22c55e">
-          <span class="ltr-isolate">✓</span>
+        <div class="media-thumb is-library">
+          <span class="ltr-isolate" aria-hidden="true">✓</span>
         </div>
         <div class="media-meta">
-          <h3 class="media-title">${escapeHtml(item.title)}</h3>
+          <h3 class="media-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h3>
           <div class="media-sub">
             <span>${escapeHtml(item.channel)}</span>
-            <span>${AR.formats[item.format] || item.format}</span>
-            <span class="ltr-isolate">${formatBytes(item.file_size_bytes)}</span>
+            <span>${escapeHtml(S.formats[item.format] || item.format)}</span>
+            <span class="ltr-isolate">${escapeHtml(formatBytes(item.file_size_bytes))}</span>
             <span class="ltr-isolate">${escapeHtml(item.file_path)}</span>
           </div>
         </div>
         <div class="media-actions">
-          <button class="btn btn-danger btn-sm remove-btn" type="button">${AR.library.remove}</button>
+          <button class="btn btn-sm open-folder-btn" type="button">${escapeHtml(S.library.openFolder)}</button>
+          <button class="btn btn-danger btn-sm remove-btn" type="button">${escapeHtml(S.library.remove)}</button>
         </div>
       `;
 
-      card.querySelector(".remove-btn").addEventListener("click", async () => {
+      const openBtn = card.querySelector(".open-folder-btn");
+      openBtn.addEventListener("click", async () => {
+        openBtn.disabled = true;
+        try {
+          await invokeCommand("open_file_folder", { itemId: item.item_id });
+        } catch (err) {
+          ctx.showToast(translateError(err), { isError: true });
+        } finally {
+          openBtn.disabled = false;
+        }
+      });
+
+      const removeBtn = card.querySelector(".remove-btn");
+      removeBtn.addEventListener("click", async () => {
+        removeBtn.disabled = true;
         try {
           await invokeCommand("remove_library_item", { itemId: item.item_id });
         } catch (err) {
-          ctx.showToast(translateError(err));
+          ctx.showToast(translateError(err), { isError: true });
+          removeBtn.disabled = false;
         }
       });
 
@@ -88,11 +109,4 @@ export function mountLibraryView(container, ctx) {
   }
 
   return { render };
-}
-
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
 }

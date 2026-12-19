@@ -1,19 +1,20 @@
 /**
- * Download Queue screen with per-item progress patching (no full-list DOM rebuild on ticks).
+ * Download Queue screen with per-item GPU progress patching (no full-list DOM rebuild on ticks).
  */
 
-import { S as AR, formatBytes, translateError } from "../i18n/index.js";
+import { S, formatBytes, translateError } from "../i18n/index.js";
 import { invokeCommand } from "../bridge.js";
+import { escapeHtml, safeStatusClass } from "../utils.js";
 
 export function mountQueueView(container, ctx) {
   container.innerHTML = `
     <div class="view-header">
       <div>
-        <h1 class="view-title">${AR.queue.title}</h1>
-        <p class="view-subtitle">${AR.queue.subtitle}</p>
+        <h1 class="view-title">${escapeHtml(S.queue.title)}</h1>
+        <p class="view-subtitle">${escapeHtml(S.queue.subtitle)}</p>
       </div>
       <button id="btn-clear-finished" class="btn btn-ghost btn-sm" type="button">
-        ${AR.queue.clearFinished}
+        ${escapeHtml(S.queue.clearFinished)}
       </button>
     </div>
 
@@ -24,17 +25,20 @@ export function mountQueueView(container, ctx) {
   const clearBtn = container.querySelector("#btn-clear-finished");
 
   clearBtn.addEventListener("click", async () => {
+    clearBtn.disabled = true;
     try {
       await invokeCommand("clear_finished_downloads");
     } catch (err) {
-      ctx.showToast(translateError(err));
+      ctx.showToast(translateError(err), { isError: true });
+    } finally {
+      clearBtn.disabled = false;
     }
   });
 
   function renderFull(snapshot) {
     const jobs = snapshot?.jobs || [];
     if (jobs.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">${AR.queue.empty}</div>`;
+      listEl.innerHTML = `<div class="empty-state">${escapeHtml(S.queue.empty)}</div>`;
       return;
     }
 
@@ -46,27 +50,27 @@ export function mountQueueView(container, ctx) {
 
   /**
    * Fast-path DOM patch for 4 Hz progress events: updates only the targeted row's
-   * progress bar, byte counter, and status chip without rebuilding sibling rows.
+   * GPU transform, ARIA progressbar value, and byte counter without rebuilding sibling rows.
    */
   function patchJob(job) {
     const existing = listEl.querySelector(`[data-job-id="${CSS.escape(job.job_id)}"]`);
     if (!existing) {
-      // Fallback: if row doesn't exist yet, request full re-render from app state.
       renderFull(ctx.getQueueSnapshot());
       return;
     }
 
     const prevStatus = existing.dataset.status;
     if (prevStatus !== job.status) {
-      // Status changed (e.g. downloading -> paused/completed): replace only this row so buttons match.
       existing.replaceWith(createJobRow(job));
       return;
     }
 
     const pct = Math.min(100, Math.max(0, job.progress_percent || 0));
     const fill = existing.querySelector(".progress-fill");
+    const track = existing.querySelector(".progress-track");
     const stats = existing.querySelector(".queue-stats");
-    if (fill) fill.style.width = `${pct.toFixed(1)}%`;
+    if (fill) fill.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
+    if (track) track.setAttribute("aria-valuenow", String(Math.round(pct)));
     if (stats) stats.textContent = formatJobStats(job);
   }
 
@@ -77,57 +81,62 @@ export function mountQueueView(container, ctx) {
     row.dataset.status = job.status;
 
     const pct = Math.min(100, Math.max(0, job.progress_percent || 0));
-    const statusLabel = AR.statuses[job.status] || job.status;
-    const formatLabel = AR.formats[job.format] || job.format;
+    const statusCls = safeStatusClass(job.status);
+    const statusLabel = escapeHtml(S.statuses[job.status] || job.status);
+    const formatLabel = escapeHtml(S.formats[job.format] || job.format);
 
     const canPause = job.status === "downloading" || job.status === "queued";
     const canResume = job.status === "paused" || job.status === "failed";
-    const canCancel = job.status === "queued" || job.status === "downloading" || job.status === "paused";
+    const canCancel =
+      job.status === "queued" || job.status === "downloading" || job.status === "paused";
+    const errorHtml =
+      job.status === "failed" && job.error_detail
+        ? `<div class="queue-error-detail" role="alert">${escapeHtml(job.error_detail)}</div>`
+        : "";
 
     row.innerHTML = `
       <div class="queue-row-top">
         <div class="media-meta">
           <h3 class="media-title">${escapeHtml(job.title)}</h3>
           <div class="media-sub">
-            <span class="status-chip is-${job.status}">${statusLabel}</span>
+            <span class="status-chip is-${statusCls}">${statusLabel}</span>
             <span>${formatLabel}</span>
-            <span class="queue-stats ltr-isolate">${formatJobStats(job)}</span>
+            <span class="queue-stats ltr-isolate">${escapeHtml(formatJobStats(job))}</span>
           </div>
         </div>
         <div class="queue-row-actions">
-          ${canPause ? `<button class="btn btn-sm action-pause" type="button">${AR.queue.pause}</button>` : ""}
-          ${canResume ? `<button class="btn btn-primary btn-sm action-resume" type="button">${AR.queue.resume}</button>` : ""}
-          ${canCancel ? `<button class="btn btn-danger btn-sm action-cancel" type="button">${AR.queue.cancel}</button>` : ""}
+          ${canPause ? `<button class="btn btn-sm action-pause" type="button">${escapeHtml(S.queue.pause)}</button>` : ""}
+          ${canResume ? `<button class="btn btn-primary btn-sm action-resume" type="button">${escapeHtml(S.queue.resume)}</button>` : ""}
+          ${canCancel ? `<button class="btn btn-danger btn-sm action-cancel" type="button">${escapeHtml(S.queue.cancel)}</button>` : ""}
         </div>
       </div>
-      <div class="progress-track">
-        <div class="progress-fill is-${job.status}" style="width: ${pct.toFixed(1)}%"></div>
+      ${errorHtml}
+      <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}">
+        <div class="progress-fill is-${statusCls}"></div>
       </div>
     `;
 
-    row.querySelector(".action-pause")?.addEventListener("click", async () => {
-      try {
-        await invokeCommand("pause_download", { jobId: job.job_id });
-      } catch (err) {
-        ctx.showToast(translateError(err));
-      }
-    });
+    const fill = row.querySelector(".progress-fill");
+    if (fill) fill.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
 
-    row.querySelector(".action-resume")?.addEventListener("click", async () => {
+    async function runRowAction(btn, command) {
+      btn.disabled = true;
       try {
-        await invokeCommand("resume_download", { jobId: job.job_id });
+        await invokeCommand(command, { jobId: job.job_id });
       } catch (err) {
-        ctx.showToast(translateError(err));
+        ctx.showToast(translateError(err), { isError: true });
+        btn.disabled = false;
       }
-    });
+    }
 
-    row.querySelector(".action-cancel")?.addEventListener("click", async () => {
-      try {
-        await invokeCommand("cancel_download", { jobId: job.job_id });
-      } catch (err) {
-        ctx.showToast(translateError(err));
-      }
-    });
+    const pauseBtn = row.querySelector(".action-pause");
+    if (pauseBtn) pauseBtn.addEventListener("click", () => runRowAction(pauseBtn, "pause_download"));
+
+    const resumeBtn = row.querySelector(".action-resume");
+    if (resumeBtn) resumeBtn.addEventListener("click", () => runRowAction(resumeBtn, "resume_download"));
+
+    const cancelBtn = row.querySelector(".action-cancel");
+    if (cancelBtn) cancelBtn.addEventListener("click", () => runRowAction(cancelBtn, "cancel_download"));
 
     return row;
   }
@@ -141,11 +150,4 @@ function formatJobStats(job) {
   const total = formatBytes(job.total_bytes);
   const speed = job.speed_bytes_per_sec > 0 ? ` • ${formatBytes(job.speed_bytes_per_sec)}/s` : "";
   return `${pct}% (${done} / ${total})${speed}`;
-}
-
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
 }

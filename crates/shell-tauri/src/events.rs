@@ -1,8 +1,8 @@
 //! Event bridge forwarding `launcher_core::LauncherEvent` to the Tauri webview.
 //!
 //! Spawns a single lightweight async task that emits on channel `"launcher:event"`.
-//! If the receiver ever lags under extreme burst load, it resynchronizes by
-//! emitting a fresh `QueueChanged` snapshot rather than crashing.
+//! If the receiver ever lags under extreme burst load, it resynchronizes queue,
+//! library, and settings snapshots rather than leaving any view stale.
 
 use std::sync::Arc;
 
@@ -29,12 +29,22 @@ pub fn spawn_event_bridge(app: AppHandle, service: Arc<LauncherService>) {
                 Err(RecvError::Lagged(skipped)) => {
                     warn!(
                         skipped,
-                        "Event bridge lagged; emitting fresh queue snapshot"
+                        "Event bridge lagged; resynchronizing queue, library, and settings snapshots"
                     );
                     let snapshot = service.get_queue_snapshot().await;
                     let _ = app.emit(
                         LAUNCHER_EVENT_CHANNEL,
                         &LauncherEvent::QueueChanged(snapshot),
+                    );
+                    let library = service.get_library().await;
+                    let _ = app.emit(
+                        LAUNCHER_EVENT_CHANNEL,
+                        &LauncherEvent::LibraryChanged(library),
+                    );
+                    let settings = service.get_settings().await;
+                    let _ = app.emit(
+                        LAUNCHER_EVENT_CHANNEL,
+                        &LauncherEvent::SettingsChanged(settings),
                     );
                 }
                 Err(RecvError::Closed) => break,

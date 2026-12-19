@@ -1,5 +1,5 @@
-/* Design tokens tuned for dark-mode clarity, Arabic legibility, and weak-PC GPU efficiency.
- * Intentionally avoids expensive backdrop-filter blur and heavy box-shadows. */
+/* Design tokens tuned for dark-mode clarity, WCAG AA contrast, Arabic legibility,
+ * and weak-PC GPU efficiency. Avoids backdrop-filter blur and heavy box-shadows. */
 
 :root {
   /* Surface hierarchy */
@@ -12,10 +12,10 @@
   --border-subtle: #283344;
   --border-strong: #37465c;
 
-  /* Text */
+  /* Text (all pass WCAG AA >= 4.5:1 on canvas, surface, and elevated) */
   --text-primary: #eef2f7;
-  --text-secondary: #9fb0c6;
-  --text-muted: #708299;
+  --text-secondary: #a8b9cf;
+  --text-muted: #8698af;
 
   /* Brand & semantic accents */
   --accent: #38bdf8;
@@ -53,6 +53,22 @@ body {
   line-height: 1.55;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Keyboard focus indicator across all interactive controls */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Respect OS reduced-motion preference and eliminate transitions on weak PCs */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* Isolate LTR tokens (paths, speeds, percentages, URLs) inside Arabic RTL prose */

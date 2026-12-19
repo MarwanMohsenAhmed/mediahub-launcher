@@ -1,20 +1,34 @@
 /**
- * Arabic UI dictionary and error-code translations.
- * Keeping all Arabic strings in the UI layer guarantees `launcher-core` stays
- * 100% language-neutral and adheres to mediahub-rs Rust crate hygiene.
+ * Arabic UI dictionary (Modern Standard Arabic) and formatting helpers.
+ * Keeping all localized strings in the UI layer guarantees `launcher-core` stays
+ * 100% language-neutral.
  */
 
 export const AR = {
   shell: {
-    brand: "ميديا هب", navSearch: "البحث", navQueue: "قائمة التنزيل",
-    navLibrary: "المكتبة", navSettings: "الإعدادات",
-    weakPcOn: "وضع الأداء الخفيف مفعّل", weakPcOff: "الوضع القياسي للأداء",
-    downloading: (a,t)=>`جاري تنزيل ${a} من ${t} عناصر`,
-    paused: (c,t)=>`التنزيل متوقف مؤقتاً (${c}/${t} مكتمل)`,
-    completed: (c,t)=>`اكتمل ${c} من ${t} عناصر`,
-    adTag: "إعلان", adTitle: "مساحة إعلانية اختيارية",
-    adBody: "تدعم هذه المساحة تطوير مشغّل ميديا هب المجاني. يمكنك إغلاقها في أي وقت من الزر أعلاه، وإعادة إظهارها لاحقاً من الإعدادات.",
-    adHide: "إخفاء هذه المساحة", adClose: "إغلاق الإعلان",
+    pageTitle: "ميديا هب — MediaHub Launcher",
+    navAriaLabel: "التنقل الرئيسي",
+    adAriaLabel: "مساحة إعلانية",
+    brand: "ميديا هب",
+    navSearch: "البحث",
+    navQueue: "قائمة التنزيل",
+    navLibrary: "المكتبة",
+    navSettings: "الإعدادات",
+    weakPcOn: "وضع الأداء الخفيف مفعّل",
+    weakPcOff: "الوضع القياسي للأداء",
+    downloading: (a, t) => `جاري تنزيل ${a} من ${t} عناصر`,
+    paused: (c, t) => `التنزيل متوقف مؤقتاً (${c}/${t} مكتمل)`,
+    failed: (f, t) => `فشل ${f} من ${t} عناصر`,
+    completed: (c, t) => `اكتمل ${c} من ${t} عناصر`,
+    adTag: "إعلان",
+    adTitle: "مساحة إعلانية اختيارية",
+    adBody:
+      "تدعم هذه المساحة تطوير مشغّل ميديا هب المجاني. يمكنك إغلاقها في أي وقت من الزر أعلاه، وإعادة إظهارها لاحقاً من الإعدادات.",
+    adHide: "إخفاء هذه المساحة",
+    adClose: "إغلاق الإعلان",
+    bootstrapError: "تعذّر الاتصال بخدمة التطبيق. يرجى المحاولة مرة أخرى.",
+    retry: "إعادة المحاولة",
+    closeToast: "إغلاق الإشعار",
   },
   formats: {
     video1080p: "فيديو 1080p (MP4)",
@@ -34,6 +48,7 @@ export const AR = {
   errors: {
     empty_query: "يرجى إدخال كلمة بحث أولاً.",
     job_not_found: "تعذّر العثور على مهمة التنزيل المطلوبة.",
+    duplicate_job: "هذا العنصر قيد التنزيل أو موجود بالفعل في القائمة بنفس الصيغة.",
     invalid_state_transition: "لا يمكن تنفيذ هذا الإجراء في الحالة الحالية للمهمة.",
     library_item_not_found: "العنصر غير موجود في المكتبة.",
     invalid_settings: "قيمة الإعدادات غير صالحة.",
@@ -46,6 +61,9 @@ export const AR = {
     subtitle: "ابحث في الفهرس وأضف العناصر مباشرة إلى قائمة التنزيل المدارة.",
     placeholder: "ابحث بالعنوان أو القناة (مثال: Rust أو Tauri أو GPUI)...",
     submit: "بحث",
+    loading: "جاري البحث...",
+    noResults: "لم يتم العثور على نتائج مطابقة لبحثك.",
+    formatAriaLabel: "اختيار الصيغة",
     addToQueue: "إضافة للقائمة",
     emptyHint: "اكتب كلمة للبدء، أو جرّب البحث عن Rust أو Tauri.",
     addedToast: "تمت إضافة العنصر إلى قائمة التنزيل.",
@@ -63,8 +81,10 @@ export const AR = {
     title: "المكتبة المحلية",
     subtitle: "العناصر المكتملة والمفهرسة على جهازك.",
     filterPlaceholder: "تصفية المكتبة بالعنوان أو القناة...",
+    openFolder: "فتح المجلد",
     remove: "حذف من الفهرس",
     empty: "لا توجد ملفات في المكتبة بعد. ستظهر التنزيلات المكتملة هنا تلقائياً.",
+    noMatches: "لا توجد عناصر مطابقة لنص التصفية.",
   },
   settings: {
     title: "الإعدادات",
@@ -72,7 +92,8 @@ export const AR = {
     downloadDir: "مجلد حفظ التنزيلات",
     downloadDirDesc: "المسار الافتراضي لحفظ ملفات الفيديو والصوت المكتملة.",
     weakPcMode: "وضع الجهاز الضعيف (Ryzen 3 3400G / Vega 11)",
-    weakPcModeDesc: "يحد التزامن إلى ملفين كحد أقصى ويستخدم أجزاء 512 KiB لتقليل الضغط على المعالج والذاكرة.",
+    weakPcModeDesc:
+      "يحد التزامن إلى ملفين كحد أقصى ويستخدم أجزاء 512 KiB لتقليل الضغط على المعالج والذاكرة.",
     maxConcurrency: "الحد الأقصى للتنزيلات المتزامنة",
     maxConcurrencyDesc: "عدد التنزيلات النشطة في نفس الوقت (يُقفل على 2 عند تفعيل وضع الجهاز الضعيف).",
     avoidAv1: "تجنب ترميز AV1",
@@ -81,14 +102,21 @@ export const AR = {
     defaultFormatDesc: "الصيغة المختارة تلقائياً في شاشة البحث.",
     showAd: "إظهار مساحة الإعلان الجانبية",
     showAdDesc: "يمكنك إعادة إظهار أو إخفاء المساحة الإعلانية الجانبية في أي وقت.",
-    language: "لغة الواجهة", languageDesc: "اختر لغة الواجهة واتجاهها.",
+    language: "لغة الواجهة",
+    languageDesc: "اختر لغة الواجهة واتجاهها.",
     engineUpdate: "تحديث المحرك (mh)",
-    engineUpdateDesc: "حدّث محرك التنزيل بس من غير إعادة تثبيت اللانشر.",
-    engineCheck: "فحص التحديث", engineApply: "تحديث المحرك", engineRollback: "الرجوع للنسخة السابقة",
-    engineChecking: "جاري الفحص...", engineApplying: "جاري تنزيل المحرك والتحقق منه...", engineRollingBack: "جاري الرجوع...",
-    engineInstalled: (v)=>v?`النسخة المثبتة: ${v}`:"المحرك غير مثبت من اللانشر بعد",
-    engineAvailable: (v)=>`في نسخة جديدة: ${v}`, engineUpToDate: "المحرك محدّث",
-    engineApplied: "تم تحديث المحرك", engineRolledBack: "تم الرجوع للمحرك السابق",
+    engineUpdateDesc: "حدّث محرك التنزيل فقط دون الحاجة لإعادة تثبيت المشغّل.",
+    engineCheck: "فحص التحديث",
+    engineApply: "تحديث المحرك",
+    engineRollback: "الرجوع إلى الإصدار السابق",
+    engineChecking: "جاري الفحص...",
+    engineApplying: "جاري تنزيل المحرك والتحقق منه...",
+    engineRollingBack: "جاري الرجوع...",
+    engineInstalled: (v) => (v ? `الإصدار المثبّت: ${v}` : "المحرك غير مثبّت من المشغّل بعد"),
+    engineAvailable: (v) => `يتوفر إصدار جديد: ${v}`,
+    engineUpToDate: "المحرك محدّث",
+    engineApplied: "تم تحديث المحرك بنجاح.",
+    engineRolledBack: "تم الرجوع إلى الإصدار السابق بنجاح.",
     save: "حفظ الإعدادات",
     savedToast: "تم حفظ الإعدادات بنجاح.",
   },
@@ -107,18 +135,14 @@ export function formatBytes(bytes) {
   return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
 }
 
-/** Formats seconds as MM:SS. */
+/** Formats seconds as MM:SS or H:MM:SS. */
 export function formatDuration(totalSecs) {
   const secs = Math.max(0, Math.floor(totalSecs || 0));
-  const m = Math.floor(secs / 60);
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
   const s = secs % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-/** Maps a backend ErrorPayload (or JS Error) to an Arabic message. */
-export function translateError(err) {
-  if (err && typeof err === "object" && err.code && AR.errors[err.code]) {
-    return AR.errors[err.code];
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
-  return AR.errors.engine_failure;
+  return `${m}:${String(s).padStart(2, "0")}`;
 }

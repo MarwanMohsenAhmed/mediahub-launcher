@@ -2,18 +2,21 @@
  * Search screen: query form, per-item format selector, and "Add to queue" action.
  */
 
-import { S as AR, formatBytes, formatDuration, translateError } from "../i18n/index.js";
+import { S, formatBytes, formatDuration, translateError } from "../i18n/index.js";
 import { invokeCommand } from "../bridge.js";
+import { escapeHtml, safeHexColor, safeHttpsUrl } from "../utils.js";
 
 export function mountSearchView(container, ctx) {
   let results = [];
   let isLoading = false;
+  let hasSearched = false;
+  let reqSeq = 0;
 
   container.innerHTML = `
     <div class="view-header">
       <div>
-        <h1 class="view-title">${AR.search.title}</h1>
-        <p class="view-subtitle">${AR.search.subtitle}</p>
+        <h1 class="view-title">${escapeHtml(S.search.title)}</h1>
+        <p class="view-subtitle">${escapeHtml(S.search.subtitle)}</p>
       </div>
     </div>
 
@@ -22,10 +25,10 @@ export function mountSearchView(container, ctx) {
         id="search-input"
         class="input"
         type="search"
-        placeholder="${AR.search.placeholder}"
+        placeholder="${escapeHtml(S.search.placeholder)}"
         autocomplete="off"
       />
-      <button id="search-submit" class="btn btn-primary" type="submit">${AR.search.submit}</button>
+      <button id="search-submit" class="btn btn-primary" type="submit">${escapeHtml(S.search.submit)}</button>
     </form>
 
     <div id="search-results" class="card-list"></div>
@@ -38,11 +41,12 @@ export function mountSearchView(container, ctx) {
 
   function renderResults() {
     if (isLoading) {
-      listEl.innerHTML = `<div class="empty-state">جاري البحث...</div>`;
+      listEl.innerHTML = `<div class="empty-state">${escapeHtml(S.search.loading)}</div>`;
       return;
     }
     if (results.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">${AR.search.emptyHint}</div>`;
+      const msg = hasSearched ? S.search.noResults : S.search.emptyHint;
+      listEl.innerHTML = `<div class="empty-state">${escapeHtml(msg)}</div>`;
       return;
     }
 
@@ -53,29 +57,50 @@ export function mountSearchView(container, ctx) {
       const card = document.createElement("article");
       card.className = "media-card";
 
-      const optionsHtml = (item.available_formats || ["video720p"])
+      const formats = Array.isArray(item.available_formats) && item.available_formats.length > 0
+        ? item.available_formats
+        : ["video720p"];
+
+      const optionsHtml = formats
         .map((fmt) => {
+          const safeFmt = escapeHtml(fmt);
           const selected = fmt === defaultFmt ? "selected" : "";
-          return `<option value="${fmt}" ${selected}>${AR.formats[fmt] || fmt}</option>`;
+          const label = escapeHtml(S.formats[fmt] || fmt);
+          return `<option value="${safeFmt}" ${selected}>${label}</option>`;
         })
         .join("");
 
+      const thumbUrl = safeHttpsUrl(item.thumbnail_accent);
+
       card.innerHTML = `
-        <div class="media-thumb" style="background: ${item.thumbnail_accent || "#38bdf8"}">
-          <span class="ltr-isolate">${formatDuration(item.duration_secs)}</span>
+        <div class="media-thumb">
+          <span class="ltr-isolate${thumbUrl ? " media-thumb-badge" : ""}">${escapeHtml(formatDuration(item.duration_secs))}</span>
         </div>
         <div class="media-meta">
-          <h3 class="media-title" title="${escapeAttr(item.title)}">${escapeHtml(item.title)}</h3>
+          <h3 class="media-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h3>
           <div class="media-sub">
             <span>${escapeHtml(item.channel)}</span>
-            <span class="ltr-isolate">${formatBytes(item.estimated_size_bytes)}</span>
+            <span class="ltr-isolate">${escapeHtml(formatBytes(item.estimated_size_bytes))}</span>
           </div>
         </div>
         <div class="media-actions">
-          <select class="select format-select" aria-label="اختيار الصيغة">${optionsHtml}</select>
-          <button class="btn btn-primary btn-sm enqueue-btn" type="button">${AR.search.addToQueue}</button>
+          <select class="select format-select" aria-label="${escapeHtml(S.search.formatAriaLabel)}">${optionsHtml}</select>
+          <button class="btn btn-primary btn-sm enqueue-btn" type="button">${escapeHtml(S.search.addToQueue)}</button>
         </div>
       `;
+
+      // Apply thumbnail image or validated hex accent via DOM/CSSOM (zero inline style attributes).
+      const thumbEl = card.querySelector(".media-thumb");
+      if (thumbUrl) {
+        const img = document.createElement("img");
+        img.className = "media-thumb-img";
+        img.src = thumbUrl;
+        img.alt = "";
+        img.loading = "lazy";
+        thumbEl.prepend(img);
+      } else {
+        thumbEl.style.backgroundColor = safeHexColor(item.thumbnail_accent, "#38bdf8");
+      }
 
       const selectEl = card.querySelector(".format-select");
       const addBtn = card.querySelector(".enqueue-btn");
@@ -92,9 +117,9 @@ export function mountSearchView(container, ctx) {
               estimated_size_bytes: item.estimated_size_bytes,
             },
           });
-          ctx.showToast(AR.search.addedToast);
+          ctx.showToast(S.search.addedToast);
         } catch (err) {
-          ctx.showToast(translateError(err));
+          ctx.showToast(translateError(err), { isError: true });
         } finally {
           addBtn.disabled = false;
         }
@@ -108,38 +133,49 @@ export function mountSearchView(container, ctx) {
     evt.preventDefault();
     const text = input.value.trim();
     if (!text) {
-      ctx.showToast(AR.errors.empty_query);
+      ctx.showToast(S.errors.empty_query, { isError: true });
       return;
     }
 
+    const mySeq = ++reqSeq;
     isLoading = true;
+    hasSearched = true;
     submitBtn.disabled = true;
     renderResults();
 
     try {
-      results = await invokeCommand("search_media", {
+      const hits = await invokeCommand("search_media", {
         query: { text, limit: 10 },
       });
+      if (mySeq !== reqSeq) return;
+      results = Array.isArray(hits) ? hits : [];
     } catch (err) {
+      if (mySeq !== reqSeq) return;
       results = [];
-      ctx.showToast(translateError(err));
+      ctx.showToast(translateError(err), { isError: true });
     } finally {
-      isLoading = false;
-      submitBtn.disabled = false;
-      renderResults();
+      if (mySeq === reqSeq) {
+        isLoading = false;
+        submitBtn.disabled = false;
+        renderResults();
+      }
     }
   });
 
   renderResults();
-}
 
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-function escapeAttr(str) {
-  return escapeHtml(str).replaceAll('"', "&quot;");
+  return {
+    getState: () => ({
+      query: input.value,
+      results,
+      hasSearched,
+    }),
+    restoreState: (prev) => {
+      if (!prev) return;
+      input.value = prev.query || "";
+      results = Array.isArray(prev.results) ? prev.results : [];
+      hasSearched = Boolean(prev.hasSearched);
+      renderResults();
+    },
+  };
 }

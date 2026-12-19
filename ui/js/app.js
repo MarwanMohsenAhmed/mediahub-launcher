@@ -14,6 +14,8 @@ import { mountLibraryView } from "./views/library.js";
 import { mountSettingsView } from "./views/settings.js";
 
 const shellEl = document.getElementById("app-shell");
+const navRailEl = document.getElementById("nav-rail");
+const adRailEl = document.getElementById("side-ad-rail");
 const navButtons = Array.from(document.querySelectorAll(".nav-btn"));
 const panels = {
   search: document.getElementById("view-search"),
@@ -29,24 +31,42 @@ const engineMetaEl = document.getElementById("engine-meta");
 const overallBarEl = document.getElementById("overall-progress-bar");
 const overallLabelEl = document.getElementById("overall-strip-label");
 const overallStatsEl = document.getElementById("overall-strip-stats");
+const overallTrackEl = document.getElementById("overall-strip-track");
 const overallFillEl = document.getElementById("overall-strip-fill");
+const bootstrapBannerEl = document.getElementById("bootstrap-banner");
+const bootstrapBannerTextEl = document.getElementById("bootstrap-banner-text");
+const bootstrapRetryBtn = document.getElementById("btn-bootstrap-retry");
 const toastEl = document.getElementById("toast");
+const toastMsgEl = document.getElementById("toast-message");
+const toastCloseBtn = document.getElementById("toast-close");
 
 const state = {
   settings: null,
   queueSnapshot: { summary: {}, jobs: [] },
   library: [],
   toastTimer: null,
+  listening: false,
 };
 
-function showToast(message) {
-  toastEl.textContent = message;
+function hideToast() {
+  toastEl.hidden = true;
+  if (state.toastTimer) {
+    clearTimeout(state.toastTimer);
+    state.toastTimer = null;
+  }
+}
+
+function showToast(message, { isError = false } = {}) {
+  toastMsgEl.textContent = message;
+  toastEl.classList.toggle("is-error", Boolean(isError));
+  toastEl.setAttribute("role", isError ? "alert" : "status");
+  toastEl.setAttribute("aria-live", isError ? "assertive" : "polite");
   toastEl.hidden = false;
   if (state.toastTimer) clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => {
-    toastEl.hidden = true;
-  }, 3200);
+  state.toastTimer = setTimeout(hideToast, isError ? 5000 : 3200);
 }
+
+toastCloseBtn?.addEventListener("click", hideToast);
 
 const viewContext = {
   getSettings: () => state.settings,
@@ -54,9 +74,15 @@ const viewContext = {
   showToast,
 };
 
-let queueView, libraryView, settingsView;
+let searchView;
+let queueView;
+let libraryView;
+let settingsView;
+
 function mountAll() {
-  mountSearchView(panels.search, viewContext);
+  const prevSearch = searchView ? searchView.getState() : null;
+  searchView = mountSearchView(panels.search, viewContext);
+  if (prevSearch) searchView.restoreState(prevSearch);
   queueView = mountQueueView(panels.queue, viewContext);
   libraryView = mountLibraryView(panels.library, viewContext);
   settingsView = mountSettingsView(panels.settings, viewContext);
@@ -65,22 +91,39 @@ mountAll();
 
 function applyShellStrings() {
   const sh = S.shell;
+  document.title = sh.pageTitle;
+  if (navRailEl) navRailEl.setAttribute("aria-label", sh.navAriaLabel);
+  if (adRailEl) adRailEl.setAttribute("aria-label", sh.adAriaLabel);
   document.querySelector(".brand-title").textContent = sh.brand;
-  const labels = { search: sh.navSearch, queue: sh.navQueue, library: sh.navLibrary, settings: sh.navSettings };
-  for (const btn of navButtons) btn.querySelector(".nav-label").textContent = labels[btn.dataset.view];
+  const labels = {
+    search: sh.navSearch,
+    queue: sh.navQueue,
+    library: sh.navLibrary,
+    settings: sh.navSettings,
+  };
+  for (const btn of navButtons) {
+    btn.querySelector(".nav-label").textContent = labels[btn.dataset.view];
+  }
   document.querySelector(".ad-tag").textContent = sh.adTag;
   document.querySelector(".ad-title").textContent = sh.adTitle;
   document.querySelector(".ad-body").textContent = sh.adBody;
   document.getElementById("btn-dismiss-ad-secondary").textContent = sh.adHide;
   const closeBtn = document.getElementById("btn-dismiss-ad");
-  closeBtn.title = sh.adClose; closeBtn.setAttribute("aria-label", sh.adClose);
+  closeBtn.title = sh.adClose;
+  closeBtn.setAttribute("aria-label", sh.adClose);
+  if (toastCloseBtn) toastCloseBtn.setAttribute("aria-label", sh.closeToast);
+  if (bootstrapBannerTextEl) bootstrapBannerTextEl.textContent = sh.bootstrapError;
+  if (bootstrapRetryBtn) bootstrapRetryBtn.textContent = sh.retry;
 }
+applyShellStrings();
 
-function switchView(targetView) {
+function switchView(targetView, { focusTab = false } = {}) {
   for (const btn of navButtons) {
     const active = btn.dataset.view === targetView;
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-selected", String(active));
+    btn.setAttribute("tabindex", active ? "0" : "-1");
+    if (active && focusTab) btn.focus();
   }
   for (const [key, panel] of Object.entries(panels)) {
     const active = key === targetView;
@@ -89,8 +132,20 @@ function switchView(targetView) {
   }
 }
 
-for (const btn of navButtons) {
+for (let i = 0; i < navButtons.length; i += 1) {
+  const btn = navButtons[i];
   btn.addEventListener("click", () => switchView(btn.dataset.view));
+  btn.addEventListener("keydown", (evt) => {
+    let nextIdx = -1;
+    if (evt.key === "ArrowDown") nextIdx = (i + 1) % navButtons.length;
+    else if (evt.key === "ArrowUp") nextIdx = (i - 1 + navButtons.length) % navButtons.length;
+    else if (evt.key === "Home") nextIdx = 0;
+    else if (evt.key === "End") nextIdx = navButtons.length - 1;
+    if (nextIdx >= 0) {
+      evt.preventDefault();
+      switchView(navButtons[nextIdx].dataset.view, { focusTab: true });
+    }
+  });
 }
 
 function applySettings(settings) {
@@ -123,12 +178,22 @@ function applyOverallSummary(summary) {
 
   overallBarEl.hidden = false;
   const pct = Math.min(100, Math.max(0, summary.overall_percent || 0));
-  overallFillEl.style.width = `${pct.toFixed(1)}%`;
-  overallFillEl.classList.toggle("is-completed", pct >= 100 && activeOrQueued === 0);
+  overallFillEl.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
+  if (overallTrackEl) overallTrackEl.setAttribute("aria-valuenow", String(Math.round(pct)));
+
+  const hasFailed = (summary.failed_jobs || 0) > 0 && activeOrQueued === 0;
+  const isPaused = (summary.paused_jobs || 0) > 0 && activeOrQueued === 0 && !hasFailed;
+  const isCompleted = pct >= 100 && activeOrQueued === 0 && !hasFailed && !isPaused;
+
+  overallFillEl.classList.toggle("is-failed", hasFailed);
+  overallFillEl.classList.toggle("is-paused", isPaused);
+  overallFillEl.classList.toggle("is-completed", isCompleted);
 
   if (summary.active_jobs > 0) {
     overallLabelEl.textContent = S.shell.downloading(summary.active_jobs, total);
-  } else if (summary.paused_jobs > 0) {
+  } else if (hasFailed) {
+    overallLabelEl.textContent = S.shell.failed(summary.failed_jobs, total);
+  } else if (isPaused) {
     overallLabelEl.textContent = S.shell.paused(summary.completed_jobs, total);
   } else {
     overallLabelEl.textContent = S.shell.completed(summary.completed_jobs, total);
@@ -151,11 +216,11 @@ function applyLibrary(items) {
 async function dismissSideAd() {
   if (!state.settings) return;
   try {
-    await invokeCommand("update_settings", {
-      settings: { ...state.settings, ad_dismissed: true },
+    await invokeCommand("patch_settings", {
+      patch: { ad_dismissed: true },
     });
   } catch (err) {
-    showToast(translateError(err));
+    showToast(translateError(err), { isError: true });
   }
 }
 
@@ -163,39 +228,51 @@ document.getElementById("btn-dismiss-ad")?.addEventListener("click", dismissSide
 document.getElementById("btn-dismiss-ad-secondary")?.addEventListener("click", dismissSideAd);
 
 async function bootstrap() {
-  // Subscribe to Rust push events before initial snapshot fetch.
-  await listenLauncherEvents((event) => {
-    if (!event || !event.type) return;
-    switch (event.type) {
-      case "job_updated": {
-        const { job, summary } = event.payload;
-        const idx = state.queueSnapshot.jobs.findIndex((j) => j.job_id === job.job_id);
-        if (idx >= 0) {
-          state.queueSnapshot.jobs[idx] = job;
-        }
-        state.queueSnapshot.summary = summary;
-        applyOverallSummary(summary);
-        queueView.patchJob(job);
-        break;
-      }
-      case "queue_changed": {
-        state.queueSnapshot = event.payload;
-        applyOverallSummary(event.payload.summary);
-        queueView.renderFull(event.payload);
-        break;
-      }
-      case "library_changed": {
-        applyLibrary(event.payload);
-        break;
-      }
-      case "settings_changed": {
-        applySettings(event.payload);
-        break;
-      }
-    }
-  });
+  if (bootstrapBannerEl) bootstrapBannerEl.hidden = true;
 
-  // Load initial state in parallel for minimal cold-start latency.
+  if (!state.listening) {
+    await listenLauncherEvents((event) => {
+      if (!event || !event.type) return;
+      switch (event.type) {
+        case "job_updated": {
+          const { job, summary } = event.payload;
+          const idx = state.queueSnapshot.jobs.findIndex((j) => j.job_id === job.job_id);
+          if (idx >= 0) {
+            state.queueSnapshot.jobs[idx] = job;
+            state.queueSnapshot.summary = summary;
+            applyOverallSummary(summary);
+            queueView.patchJob(job);
+          } else {
+            // Unknown job ID (e.g. missed queue_changed): resync full snapshot.
+            invokeCommand("get_queue_snapshot")
+              .then((snap) => {
+                state.queueSnapshot = snap;
+                applyOverallSummary(snap.summary);
+                queueView.renderFull(snap);
+              })
+              .catch(() => {});
+          }
+          break;
+        }
+        case "queue_changed": {
+          state.queueSnapshot = event.payload;
+          applyOverallSummary(event.payload.summary);
+          queueView.renderFull(event.payload);
+          break;
+        }
+        case "library_changed": {
+          applyLibrary(event.payload);
+          break;
+        }
+        case "settings_changed": {
+          applySettings(event.payload);
+          break;
+        }
+      }
+    });
+    state.listening = true;
+  }
+
   const [info, settings, snapshot, library] = await Promise.all([
     invokeCommand("get_app_info"),
     invokeCommand("get_settings"),
@@ -211,6 +288,12 @@ async function bootstrap() {
   applyLibrary(library);
 }
 
-bootstrap().catch((err) => {
-  showToast(translateError(err));
-});
+function runBootstrap() {
+  bootstrap().catch((err) => {
+    if (bootstrapBannerEl) bootstrapBannerEl.hidden = false;
+    showToast(translateError(err), { isError: true });
+  });
+}
+
+bootstrapRetryBtn?.addEventListener("click", runBootstrap);
+runBootstrap();

@@ -1,0 +1,8 @@
+{
+  "name": "mediahub-launcher-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/ui_verify.mjs"
+  }
+}
