@@ -7,12 +7,13 @@
 //! exclusively through [`LauncherService`] and subscribes to [`LauncherEvent`].
 
 pub mod engine;
+pub mod engine_update;
 pub mod error;
 pub mod library;
 pub mod models;
 pub mod queue;
-pub mod settings;
 pub mod service;
+pub mod settings;
 
 pub use engine::{EnginePort, MockEngine};
 pub use error::{ErrorCode, LauncherError, Result};

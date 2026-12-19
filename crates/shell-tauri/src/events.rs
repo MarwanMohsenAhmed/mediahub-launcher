@@ -27,7 +27,10 @@ pub fn spawn_event_bridge(app: AppHandle, service: Arc<LauncherService>) {
                     }
                 }
                 Err(RecvError::Lagged(skipped)) => {
-                    warn!(skipped, "Event bridge lagged; emitting fresh queue snapshot");
+                    warn!(
+                        skipped,
+                        "Event bridge lagged; emitting fresh queue snapshot"
+                    );
                     let snapshot = service.get_queue_snapshot().await;
                     let _ = app.emit(
                         LAUNCHER_EVENT_CHANNEL,

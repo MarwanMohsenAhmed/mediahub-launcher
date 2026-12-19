@@ -410,7 +410,11 @@ impl DownloadQueue {
                         job.clone()
                     })
                 };
-                if let Some(job) = event { let summary = { let jobs = self.jobs.lock().await; compute_summary(&jobs) };
+                if let Some(job) = event {
+                    let summary = {
+                        let jobs = self.jobs.lock().await;
+                        compute_summary(&jobs)
+                    };
                     let _ = self
                         .events_tx
                         .send(LauncherEvent::JobUpdated { job, summary });
@@ -426,7 +430,11 @@ impl DownloadQueue {
                         job.clone()
                     })
                 };
-                if let Some(job) = event { let summary = { let jobs = self.jobs.lock().await; compute_summary(&jobs) };
+                if let Some(job) = event {
+                    let summary = {
+                        let jobs = self.jobs.lock().await;
+                        compute_summary(&jobs)
+                    };
                     let _ = self
                         .events_tx
                         .send(LauncherEvent::JobUpdated { job, summary });
@@ -442,7 +450,11 @@ impl DownloadQueue {
                         job.clone()
                     })
                 };
-                if let Some(job) = event { let summary = { let jobs = self.jobs.lock().await; compute_summary(&jobs) };
+                if let Some(job) = event {
+                    let summary = {
+                        let jobs = self.jobs.lock().await;
+                        compute_summary(&jobs)
+                    };
                     let _ = self
                         .events_tx
                         .send(LauncherEvent::JobUpdated { job, summary });
@@ -492,16 +504,13 @@ pub fn compute_summary(jobs: &[DownloadJob]) -> QueueSummary {
             summary.total_bytes_downloaded = summary
                 .total_bytes_downloaded
                 .saturating_add(job.bytes_downloaded);
-            summary.total_bytes_expected = summary
-                .total_bytes_expected
-                .saturating_add(job.total_bytes);
+            summary.total_bytes_expected =
+                summary.total_bytes_expected.saturating_add(job.total_bytes);
         }
     }
 
-    summary.overall_percent = compute_percent(
-        summary.total_bytes_downloaded,
-        summary.total_bytes_expected,
-    );
+    summary.overall_percent =
+        compute_percent(summary.total_bytes_downloaded, summary.total_bytes_expected);
     summary
 }
 

@@ -24,6 +24,7 @@ thiserror = "2"
 
 # Structured diagnostics
 tracing = "0.1"
+sha2 = "0.11"
 
 # ------------------------------------------------------------------------------
 # External `mediahub-rs` library dependency (strictly outside this repo)

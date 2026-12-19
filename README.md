@@ -93,3 +93,20 @@ The startup log prints the active engine name (`mediahub-rs (mh binary)` vs
 `mock-engine`), so you can confirm which one you are running.
 
 See `docs/ARCHITECTURE.md` for the full architectural blueprint, threading model, IPC contract, and GPUI swap boundary.
+
+## Part (engine-only) update
+
+The launcher and the `mh` engine update separately. Engine fixes ship as a
+small verified swap, not a full reinstall:
+
+1. Launcher fetches an engine manifest (`version` + per-OS/arch asset
+   `url`, `sha256`, `size_bytes`).
+2. It downloads only the engine asset for this platform.
+3. SHA-256 and size are verified; a mismatch refuses the install.
+4. The new engine is atomically swapped into `<app-data>/engine/mh[.exe]`;
+   the previous engine is kept as `mh.old` for one-step rollback.
+
+Implemented in `crates/launcher-core/src/engine_update.rs` (tested:
+install/verify/rollback/hash-refusal). Resolution order for the engine
+binary: `MEDIAHUB_MH_BIN` env > part-updated engine in app data > `mh` on PATH.
+The launcher itself still updates via a new installer when the UI changes.

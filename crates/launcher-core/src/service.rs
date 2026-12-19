@@ -168,9 +168,9 @@ impl LauncherService {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
     use crate::engine::MockEngine;
     use crate::models::{DownloadFormat, JobStatus};
+    use std::time::Duration;
 
     fn unique_temp_dir(label: &str) -> PathBuf {
         let nanos = std::time::SystemTime::now()
@@ -184,7 +184,8 @@ mod tests {
     async fn search_and_enqueue_completes_into_library() -> Result<()> {
         let dir = unique_temp_dir("flow");
         let engine = Arc::new(MockEngine::with_tick_interval(Duration::from_millis(5)));
-        let svc = LauncherService::new(dir.clone(), dir.to_string_lossy().into_owned(), engine).await;
+        let svc =
+            LauncherService::new(dir.clone(), dir.to_string_lossy().into_owned(), engine).await;
 
         let hits = svc
             .search(SearchQuery {
@@ -225,7 +226,8 @@ mod tests {
     async fn weak_pc_mode_clamps_concurrency_to_two() -> Result<()> {
         let dir = unique_temp_dir("settings");
         let engine = Arc::new(MockEngine::with_tick_interval(Duration::from_millis(5)));
-        let svc = LauncherService::new(dir.clone(), dir.to_string_lossy().into_owned(), engine).await;
+        let svc =
+            LauncherService::new(dir.clone(), dir.to_string_lossy().into_owned(), engine).await;
 
         let mut cfg = svc.get_settings().await;
         cfg.weak_pc_mode = true;
