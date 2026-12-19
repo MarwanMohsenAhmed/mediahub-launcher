@@ -49,11 +49,13 @@ Everything inside `crates/launcher-core` compiles with **zero** knowledge of Tau
 | Progress IPC rate | <= 4 Hz per active job | `DownloadQueue` throttles progress ticks to 250 ms intervals; UI patches only the specific job's progress bar DOM node rather than re-rendering the whole list. |
 | Concurrency & Codec safety | Max 2 active downloads, Avoid AV1 | `weak_pc_mode = true` by default caps active jobs to 2, requests 512 KiB chunks, and avoids AV1 so Vega 11 iGPU does not hit software decode spikes. |
 
-## 4. Assumed `mediahub-rs` Public Library API Surface
+## 4. `mediahub-rs` Integration (External `mh` Binary)
 
-Because `mediahub-rs` is currently developed as a separate repository (`MarwanMohsenAhmed/mediahub-rs`), `MediaHubAdapter` in `crates/launcher-core/src/engine/mediahub_adapter.rs` documents the minimal library surface expected from `mediahub-rs` once its `lib.rs` exposes these types:
+Because `mediahub-rs` is a separate repository (`MarwanMohsenAhmed/mediahub-rs`), `MediaHubAdapter` in `crates/launcher-core/src/engine/mediahub_adapter.rs` drives the external `mh` CLI binary as a subprocess over its `--json` interface (behind the `mediahub-engine` Cargo feature):
 
-1. `mediahub_rs::Client::new(ClientConfig)` — configured with `hl: "ar"`, `gl: "EG"`, `weak_pc: bool`, `chunk_size_bytes: usize`, `video_codec_pref: VideoCodecPref`.
-2. `client.search(query: &str, limit: usize) -> Result<Vec<SearchHit>, FriendlyError>`.
-3. `client.download(request: DownloadSpec, cancel_rx: watch::Receiver<bool>, on_progress: impl Fn(TransferProgress) + Send + Sync) -> Result<DownloadedArtifact, FriendlyError>`.
-4. `FriendlyError` exposing a machine-readable code and message so `MediaHubAdapter` maps it cleanly into `LauncherError` without losing exit/error semantics.
+1. **Resolution order**: `MEDIAHUB_MH_BIN` env > part-updated binary in `<app-data>/engine/mh[.exe]` > `mh` on `PATH`.
+2. **Search**: invokes `mh --json [--hl <hl>] [--gl <gl>] search --limit <n> -- <query>` with a timeout and parses JSON stdout.
+3. **Download**: invokes `mh --json [--hl <hl>] [--gl <gl>] download -o <dir> [--weak-pc] [--audio-codec mp3] -- <url> <preset>`, streaming stderr progress lines and parsing the final JSON result on stdout.
+4. **Cancellation & cleanup**: spawns with `CREATE_NO_WINDOW` on Windows / dedicated process groups on Unix and terminates the full process tree on pause or cancel.
+
+Direct library linking (`mediahub-rs` as an optional Cargo dependency) is not part of the current design and would only be a future option if `mediahub-rs` later exposes a stable library crate.

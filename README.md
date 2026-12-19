@@ -60,8 +60,8 @@ cargo tauri build
 ```
 
 Tauri v2 compiles the release binary with `opt-level = "s"` + thin LTO and produces installers in:
-- `target/release/bundle/nsis/MediaHub Launcher_0.1.0_x64-setup.exe`
-- `target/release/bundle/msi/MediaHub Launcher_0.1.0_x64_en-US.msi`
+- `target/release/bundle/nsis/MediaHub Launcher_0.1.2_x64-setup.exe`
+- `target/release/bundle/msi/MediaHub Launcher_0.1.2_x64_en-US.msi`
 
 ## Linking the Real `mediahub-rs` Engine
 

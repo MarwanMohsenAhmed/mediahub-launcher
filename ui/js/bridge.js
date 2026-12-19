@@ -144,7 +144,7 @@ function startBrowserJob(job) {
 async function browserFallbackInvoke(command, args) {
   switch (command) {
     case "get_app_info":
-      return { app_version: "0.1.1", engine_name: "browser-preview-mock", shell_name: "browser" };
+      return { app_version: "0.1.2", engine_name: "browser-preview-mock", shell_name: "browser" };
     case "get_settings":
       return { ...browserState.settings };
     case "update_settings": {

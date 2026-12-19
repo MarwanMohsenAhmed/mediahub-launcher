@@ -9,7 +9,7 @@ workspace = true
 
 [features]
 default = []
-# Enable this feature after uncommenting the external `mediahub-rs` dependency below.
+# Enables `MediaHubAdapter`, which drives the external `mh` binary over `--json`.
 mediahub-engine = []
 
 [dependencies]
@@ -31,10 +31,11 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 # ------------------------------------------------------------------------------
-# External `mediahub-rs` library dependency (strictly outside this repo)
+# Future option only (NOT the current design)
 # ------------------------------------------------------------------------------
-# Uncomment ONE of the following lines once `mediahub-rs` exposes its library crate,
-# and change `mediahub-engine = ["dep:mediahub-rs"]` under [features] above:
+# Currently `mediahub-engine` drives the external `mh` binary as a subprocess.
+# The commented lines below are kept strictly as a future option if
+# `mediahub-rs` ever exposes a stable library crate:
 #
 # Option A: Local sibling checkout during active development
 # mediahub-rs = { path = "../../../mediahub-rs", optional = true }
