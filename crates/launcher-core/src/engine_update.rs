@@ -110,6 +110,11 @@ pub async fn rollback_engine(data_dir: &Path) -> Result<PathBuf> {
     let dir = engine_dir(data_dir);
     let target = engine_path(data_dir);
     let old = dir.join(format!("{}.old", engine_file_name()));
+    let old = if old.exists() {
+        old
+    } else {
+        dir.join(format!("{}.bad", engine_file_name()))
+    };
     if !old.exists() {
         return Err(LauncherError::EngineFailure(
             "no previous engine to roll back to".into(),
@@ -164,9 +169,9 @@ pub fn installed_version(data_dir: &Path) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 pub fn rollback_available(data_dir: &Path) -> bool {
-    engine_dir(data_dir)
-        .join(format!("{}.old", engine_file_name()))
-        .exists()
+    let dir = engine_dir(data_dir);
+    dir.join(format!("{}.old", engine_file_name())).exists()
+        || dir.join(format!("{}.bad", engine_file_name())).exists()
 }
 pub fn local_status(data_dir: &Path) -> EngineUpdateStatus {
     EngineUpdateStatus {
