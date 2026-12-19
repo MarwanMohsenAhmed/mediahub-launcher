@@ -30,8 +30,8 @@ const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
 /// Pinned Ed25519 public key (base64, 32 bytes) used to verify `engine-manifest.json`.
 ///
 /// NOTE FOR RELEASE OPS: Replace this placeholder with the real 32-byte Ed25519
-/// public key corresponding to the GitHub Actions release signing private key,
-/// or supply `MEDIAHUB_UPDATE_PUBKEY` (base64) at runtime/test time.
+/// public key corresponding to the GitHub Actions release signing private key.
+/// In debug/test builds only, `MEDIAHUB_UPDATE_PUBKEY` (base64) can override it.
 pub const PINNED_MANIFEST_PUBKEY_B64: &str = "sXrAma4gX5Z/2491VhfRWN8yQgV9zYa+OB82hwEw2AQ=";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -112,12 +112,15 @@ impl EngineManifest {
 }
 
 /// Verifies the Ed25519 signature on `manifest` against the pinned public key
-/// (or `MEDIAHUB_UPDATE_PUBKEY` env override).
+/// (in debug/test builds, `MEDIAHUB_UPDATE_PUBKEY` can override it).
 pub fn verify_manifest_signature(manifest: &EngineManifest) -> Result<()> {
+    #[cfg(any(test, debug_assertions))]
     let pubkey_b64 = std::env::var("MEDIAHUB_UPDATE_PUBKEY")
         .ok()
         .filter(|v| !v.trim().is_empty())
         .unwrap_or_else(|| PINNED_MANIFEST_PUBKEY_B64.to_string());
+    #[cfg(not(any(test, debug_assertions)))]
+    let pubkey_b64 = PINNED_MANIFEST_PUBKEY_B64;
 
     let pubkey_bytes = base64::engine::general_purpose::STANDARD
         .decode(pubkey_b64.trim())
@@ -152,20 +155,23 @@ pub fn verify_manifest_signature(manifest: &EngineManifest) -> Result<()> {
     })
 }
 
-/// Validates that an update URL uses HTTPS (localhost HTTP permitted only when
-/// `MEDIAHUB_ALLOW_INSECURE_UPDATE_URL=1` is set for local tests).
+/// Validates that an update URL uses HTTPS (in debug/test builds, localhost HTTP
+/// is permitted only when `MEDIAHUB_ALLOW_INSECURE_UPDATE_URL=1` is set).
 pub fn validate_update_url(url: &str) -> Result<()> {
     let trimmed = url.trim();
     if trimmed.starts_with("https://") {
         return Ok(());
     }
-    let allow_local = std::env::var("MEDIAHUB_ALLOW_INSECURE_UPDATE_URL")
-        .map(|v| v == "1")
-        .unwrap_or(false);
-    if allow_local
-        && (trimmed.starts_with("http://127.0.0.1") || trimmed.starts_with("http://localhost"))
+    #[cfg(any(test, debug_assertions))]
     {
-        return Ok(());
+        let allow_local = std::env::var("MEDIAHUB_ALLOW_INSECURE_UPDATE_URL")
+            .map(|v| v == "1")
+            .unwrap_or(false);
+        if allow_local
+            && (trimmed.starts_with("http://127.0.0.1") || trimmed.starts_with("http://localhost"))
+        {
+            return Ok(());
+        }
     }
     Err(LauncherError::EngineFailure(format!(
         "update URL must use https:// ({trimmed})"
@@ -441,10 +447,16 @@ pub fn local_status(data_dir: &Path) -> EngineUpdateStatus {
 }
 
 fn manifest_url() -> String {
-    std::env::var("MEDIAHUB_ENGINE_MANIFEST_URL")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .unwrap_or_else(|| DEFAULT_MANIFEST_URL.into())
+    #[cfg(any(test, debug_assertions))]
+    {
+        if let Some(url) = std::env::var("MEDIAHUB_ENGINE_MANIFEST_URL")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+        {
+            return url;
+        }
+    }
+    DEFAULT_MANIFEST_URL.into()
 }
 
 /// Returns a pooled `reqwest::Client` configured with timeouts and `SSL_CERT_FILE`
