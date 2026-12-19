@@ -26,6 +26,7 @@ const EVENT_BUS_CAPACITY: usize = 64;
 
 /// Single entry point for all MediaHub Launcher business logic and state.
 pub struct LauncherService {
+    data_dir: PathBuf,
     engine: Arc<dyn EnginePort>,
     settings_store: SettingsStore,
     settings: Arc<RwLock<AppSettings>>,
@@ -63,6 +64,7 @@ impl LauncherService {
         );
 
         Self {
+            data_dir,
             engine,
             settings_store,
             settings,
@@ -137,6 +139,19 @@ impl LauncherService {
             .events_tx
             .send(LauncherEvent::LibraryChanged(updated.clone()));
         Ok(updated)
+    }
+
+    pub async fn check_engine_update(&self) -> Result<crate::engine_update::EngineUpdateStatus> {
+        crate::engine_update::check_engine_update(&self.data_dir).await
+    }
+    pub async fn apply_engine_update(&self) -> Result<crate::engine_update::EngineUpdateStatus> {
+        crate::engine_update::apply_engine_update(&self.data_dir).await
+    }
+    pub async fn rollback_engine_update(&self) -> Result<crate::engine_update::EngineUpdateStatus> {
+        crate::engine_update::rollback_engine_update(&self.data_dir).await
+    }
+    pub fn engine_update_status(&self) -> crate::engine_update::EngineUpdateStatus {
+        crate::engine_update::local_status(&self.data_dir)
     }
 
     /// Returns the current application settings.

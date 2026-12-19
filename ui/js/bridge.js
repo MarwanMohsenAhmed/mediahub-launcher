@@ -247,6 +247,14 @@ async function browserFallbackInvoke(command, args) {
       browserState.library = browserState.library.filter((i) => i.item_id !== args.itemId);
       emitBrowserEvent({ type: "library_changed", payload: [...browserState.library] });
       return [...browserState.library];
+    case "get_engine_update_status":
+      return { installed_version: null, available_version: null, update_available: false, rollback_available: false, asset_size_bytes: null };
+    case "check_engine_update":
+      return { installed_version: null, available_version: "0.2.0-beta.1", update_available: true, rollback_available: false, asset_size_bytes: 3689458 };
+    case "apply_engine_update":
+      return { installed_version: "0.2.0-beta.1", available_version: "0.2.0-beta.1", update_available: false, rollback_available: true, asset_size_bytes: 3689458 };
+    case "rollback_engine_update":
+      return { installed_version: "0.1.0", available_version: null, update_available: false, rollback_available: true, asset_size_bytes: null };
     default:
       throw new Error(`Unknown command: ${command}`);
   }

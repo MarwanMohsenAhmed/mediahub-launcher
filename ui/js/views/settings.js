@@ -86,6 +86,19 @@ export function mountSettingsView(container, ctx) {
         </select>
       </div>
 
+      <div class="setting-card is-stacked">
+        <div>
+          <div class="setting-label">${AR.settings.engineUpdate}</div>
+          <div class="setting-desc">${AR.settings.engineUpdateDesc}</div>
+          <div id="engine-status" class="setting-desc"></div>
+        </div>
+        <div>
+          <button id="engine-check-btn" class="btn" type="button">${AR.settings.engineCheck}</button>
+          <button id="engine-apply-btn" class="btn btn-primary" type="button" disabled>${AR.settings.engineApply}</button>
+          <button id="engine-rollback-btn" class="btn" type="button" disabled>${AR.settings.engineRollback}</button>
+        </div>
+      </div>
+
       <div>
         <button id="cfg-save-btn" class="btn btn-primary" type="submit">${AR.settings.save}</button>
       </div>
@@ -102,6 +115,30 @@ export function mountSettingsView(container, ctx) {
   const languageEl = container.querySelector("#cfg-language");
 
   let current = null;
+  const engineStatusEl = container.querySelector("#engine-status");
+  const engineCheckBtn = container.querySelector("#engine-check-btn");
+  const engineApplyBtn = container.querySelector("#engine-apply-btn");
+  const engineRollbackBtn = container.querySelector("#engine-rollback-btn");
+  function renderEngine(st, note) {
+    if (!st) return;
+    let text = AR.settings.engineInstalled(st.installed_version);
+    if (st.available_version) text += " — " + (st.update_available ? AR.settings.engineAvailable(st.available_version) : AR.settings.engineUpToDate);
+    if (note) text += " — " + note;
+    engineStatusEl.textContent = text;
+    engineApplyBtn.disabled = !st.update_available;
+    engineRollbackBtn.disabled = !st.rollback_available;
+  }
+  async function engineAction(cmd, busy, done) {
+    engineCheckBtn.disabled = engineApplyBtn.disabled = engineRollbackBtn.disabled = true;
+    engineStatusEl.textContent = busy;
+    try { const st = await invokeCommand(cmd); renderEngine(st, done); if (done) ctx.showToast(done); }
+    catch (err) { ctx.showToast(translateError(err)); try { renderEngine(await invokeCommand("get_engine_update_status")); } catch {} }
+    finally { engineCheckBtn.disabled = false; }
+  }
+  engineCheckBtn.addEventListener("click", () => engineAction("check_engine_update", AR.settings.engineChecking));
+  engineApplyBtn.addEventListener("click", () => engineAction("apply_engine_update", AR.settings.engineApplying, AR.settings.engineApplied));
+  engineRollbackBtn.addEventListener("click", () => engineAction("rollback_engine_update", AR.settings.engineRollingBack, AR.settings.engineRolledBack));
+  invokeCommand("get_engine_update_status").then(renderEngine).catch(() => {});
 
   function syncConcurrencyConstraint() {
     const isWeak = weakPcEl.checked;

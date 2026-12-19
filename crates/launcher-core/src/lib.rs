@@ -16,6 +16,7 @@ pub mod service;
 pub mod settings;
 
 pub use engine::{EnginePort, MockEngine};
+pub use engine_update::EngineUpdateStatus;
 pub use error::{ErrorCode, LauncherError, Result};
 pub use models::{
     AppSettings, DownloadFormat, DownloadJob, EnqueueRequest, JobStatus, LauncherEvent,

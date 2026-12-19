@@ -86,6 +86,10 @@ pub fn run() {
             commands::remove_library_item,
             commands::get_settings,
             commands::update_settings,
+            commands::get_engine_update_status,
+            commands::check_engine_update,
+            commands::apply_engine_update,
+            commands::rollback_engine_update,
         ])
         .run(tauri::generate_context!());
 

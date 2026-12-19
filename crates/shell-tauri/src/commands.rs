@@ -5,8 +5,8 @@
 
 use launcher_core::error::ErrorPayload;
 use launcher_core::{
-    AppSettings, DownloadJob, EnqueueRequest, LibraryItem, MediaSearchResult, QueueSnapshot,
-    SearchQuery,
+    AppSettings, DownloadJob, EngineUpdateStatus, EnqueueRequest, LibraryItem, MediaSearchResult,
+    QueueSnapshot, SearchQuery,
 };
 use serde::Serialize;
 use tauri::State;
@@ -91,7 +91,9 @@ pub async fn cancel_download(
 }
 
 #[tauri::command]
-pub async fn clear_finished_downloads(state: State<'_, AppState>) -> Result<QueueSnapshot, ErrorPayload> {
+pub async fn clear_finished_downloads(
+    state: State<'_, AppState>,
+) -> Result<QueueSnapshot, ErrorPayload> {
     Ok(state.service.clear_finished().await)
 }
 
@@ -132,4 +134,41 @@ pub async fn update_settings(
         .update_settings(settings)
         .await
         .map_err(|err| err.to_payload())
+}
+
+#[tauri::command]
+pub async fn get_engine_update_status(
+    state: State<'_, AppState>,
+) -> Result<EngineUpdateStatus, ErrorPayload> {
+    Ok(state.service.engine_update_status())
+}
+#[tauri::command]
+pub async fn check_engine_update(
+    state: State<'_, AppState>,
+) -> Result<EngineUpdateStatus, ErrorPayload> {
+    state
+        .service
+        .check_engine_update()
+        .await
+        .map_err(|e| e.to_payload())
+}
+#[tauri::command]
+pub async fn apply_engine_update(
+    state: State<'_, AppState>,
+) -> Result<EngineUpdateStatus, ErrorPayload> {
+    state
+        .service
+        .apply_engine_update()
+        .await
+        .map_err(|e| e.to_payload())
+}
+#[tauri::command]
+pub async fn rollback_engine_update(
+    state: State<'_, AppState>,
+) -> Result<EngineUpdateStatus, ErrorPayload> {
+    state
+        .service
+        .rollback_engine_update()
+        .await
+        .map_err(|e| e.to_payload())
 }
